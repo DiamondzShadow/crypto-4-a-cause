@@ -1,0 +1,8 @@
+# runtime / local state — never commit
+ledgers/
+causes.json
+pending.json
+*.env
+!config.example.env
+__pycache__/
+*.pyc

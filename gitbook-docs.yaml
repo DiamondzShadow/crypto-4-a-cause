@@ -1,0 +1,12 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: Crypto 4 A Cause
+  structure:
+    - type: space
+      key: crypto-4-a-cause
+      title: Crypto 4 A Cause
+      path: crypto-4-a-cause
+      default: true
+      content:
+        directory: ./docs/papers
+        language: en

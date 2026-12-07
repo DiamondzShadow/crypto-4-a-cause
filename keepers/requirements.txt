@@ -1,0 +1,9 @@
+# C4C Phase C keepers — Python + Temporal + web3 (matches the BRMG keeper fleet)
+web3>=7,<8          # v7 APIs used (raw_transaction, event get_logs from_block, POA middleware)
+eth-account>=0.11
+temporalio>=1.7
+confluent-kafka>=2.4
+pymongo>=4.7
+requests>=2.31           # deBridge DLN API (cause_royalty_loop WIP->USDC bridge)
+# cause_register.py only (lazy-imported) — run that keeper from the story-mcp-hub venv, which has it
+story-protocol-python-sdk>=0.3,<0.4

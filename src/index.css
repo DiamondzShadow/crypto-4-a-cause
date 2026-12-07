@@ -1,0 +1,190 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fonts load from index.html (an @import after the Tailwind directives is dropped). */
+
+/* C4C editorial design (owner-approved Figma, 2026-12-06): paper and ink, one green taken from the photographs,
+   Instrument Serif + Instrument Sans, square corners, hairline rules, no shadows. Kinfolk/Apartamento direction. */
+
+@layer base {
+  :root {
+    --background: 37 30% 93%;            /* #F2EEE7 paper */
+    --foreground: 36 9% 10%;             /* #1D1B18 ink */
+    --card: 37 30% 93%;
+    --card-foreground: 36 9% 10%;
+    --popover: 37 30% 95%;
+    --popover-foreground: 36 9% 10%;
+    --primary: 151 26% 25%;              /* #2E4F3F door green */
+    --primary-foreground: 37 30% 96%;
+    --secondary: 37 22% 88%;             /* #E9E3D8 wash */
+    --secondary-foreground: 36 9% 10%;
+    --muted: 37 22% 88%;
+    --muted-foreground: 32 8% 44%;       /* #7A7166 */
+    --accent: 151 26% 25%;
+    --accent-foreground: 37 30% 96%;
+    --destructive: 6 58% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 36 18% 78%;                /* #D3CABD rule */
+    --input: 36 18% 78%;
+    --ring: 151 26% 25%;
+    --radius: 0rem;
+    --surface-hero: 36 9% 10%;
+    --surface-deep: 36 9% 10%;
+    --card-inset: 37 22% 88%;
+    --track: 37 22% 88%;
+    --text-on-dark: 37 30% 90%;
+    --text-inverse: 37 30% 96%;
+    --badge-bg: 37 22% 88%;
+    --badge-fg: 151 26% 25%;
+    --mint: 151 26% 25%;
+    --emerald: 151 26% 25%;
+    --gradient-hero: linear-gradient(0deg, hsl(36 9% 10%), hsl(36 9% 10%));
+    --gradient-gold: linear-gradient(0deg, hsl(151 26% 25%), hsl(151 26% 25%));
+    --gradient-glass: none;
+    --shadow-soft: none;
+    --shadow-lift: none;
+    --shadow-glow: none;
+    --shadow-gold: none;
+    --sidebar-background: 37 22% 88%;
+    --sidebar-foreground: 36 9% 10%;
+    --sidebar-primary: 151 26% 25%;
+    --sidebar-primary-foreground: 37 30% 96%;
+    --sidebar-accent: 37 22% 88%;
+    --sidebar-accent-foreground: 36 9% 10%;
+    --sidebar-border: 36 18% 78%;
+    --sidebar-ring: 151 26% 25%;
+  }
+
+
+  .dark {
+    --background: 37 30% 93%;            /* #F2EEE7 paper */
+    --foreground: 36 9% 10%;             /* #1D1B18 ink */
+    --card: 37 30% 93%;
+    --card-foreground: 36 9% 10%;
+    --popover: 37 30% 95%;
+    --popover-foreground: 36 9% 10%;
+    --primary: 151 26% 25%;              /* #2E4F3F door green */
+    --primary-foreground: 37 30% 96%;
+    --secondary: 37 22% 88%;             /* #E9E3D8 wash */
+    --secondary-foreground: 36 9% 10%;
+    --muted: 37 22% 88%;
+    --muted-foreground: 32 8% 44%;       /* #7A7166 */
+    --accent: 151 26% 25%;
+    --accent-foreground: 37 30% 96%;
+    --destructive: 6 58% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 36 18% 78%;                /* #D3CABD rule */
+    --input: 36 18% 78%;
+    --ring: 151 26% 25%;
+    --radius: 0rem;
+    --surface-hero: 36 9% 10%;
+    --surface-deep: 36 9% 10%;
+    --card-inset: 37 22% 88%;
+    --track: 37 22% 88%;
+    --text-on-dark: 37 30% 90%;
+    --text-inverse: 37 30% 96%;
+    --badge-bg: 37 22% 88%;
+    --badge-fg: 151 26% 25%;
+    --mint: 151 26% 25%;
+    --emerald: 151 26% 25%;
+    --gradient-hero: linear-gradient(0deg, hsl(36 9% 10%), hsl(36 9% 10%));
+    --gradient-gold: linear-gradient(0deg, hsl(151 26% 25%), hsl(151 26% 25%));
+    --gradient-glass: none;
+    --shadow-soft: none;
+    --shadow-lift: none;
+    --shadow-glow: none;
+    --shadow-gold: none;
+    --sidebar-background: 37 22% 88%;
+    --sidebar-foreground: 36 9% 10%;
+    --sidebar-primary: 151 26% 25%;
+    --sidebar-primary-foreground: 37 30% 96%;
+    --sidebar-accent: 37 22% 88%;
+    --sidebar-accent-foreground: 36 9% 10%;
+    --sidebar-border: 36 18% 78%;
+    --sidebar-ring: 151 26% 25%;
+  }
+
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', sans-serif;
+  }
+
+  input, textarea, select {
+    color: hsl(var(--foreground));
+    -webkit-text-fill-color: hsl(var(--foreground));
+    caret-color: hsl(var(--foreground));
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
+
+  input:-webkit-autofill,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: hsl(var(--foreground));
+    caret-color: hsl(var(--foreground));
+    box-shadow: 0 0 0px 1000px hsl(var(--background)) inset;
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: var(--gradient-hero);
+  }
+
+  .text-gradient-gold {
+    @apply bg-clip-text text-transparent;
+    background-image: var(--gradient-gold);
+  }
+
+  .bg-hero-gradient {
+    background: var(--gradient-hero);
+  }
+
+  .bg-gold-gradient {
+    background: var(--gradient-gold);
+  }
+
+  .glass {
+    @apply bg-transparent border border-border;
+  }
+
+  .glass-dark {
+    @apply bg-black/40 backdrop-blur-xl border border-white/10;
+  }
+
+  .shadow-soft {
+    box-shadow: var(--shadow-soft);
+  }
+
+  .shadow-lift {
+    box-shadow: var(--shadow-lift);
+  }
+
+  .shadow-glow {
+    box-shadow: var(--shadow-glow);
+  }
+
+  .shadow-gold {
+    box-shadow: var(--shadow-gold);
+  }
+}

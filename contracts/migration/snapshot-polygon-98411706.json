@@ -1,0 +1,1704 @@
+{
+ "token": "0x8Fd0195469b51a935dC3C48617ced6B400E38C9C",
+ "chainId": 137,
+ "block": 98411706,
+ "totalSupply": "10000000000000000009000000000",
+ "holders": [
+  {
+   "address": "0xc5cf6533a8ae5714bcd941ee495176da3d74ca8c",
+   "raw": "4485613771362547644636517229",
+   "contract": true,
+   "codeBytes": 171,
+   "kind": "stuck",
+   "note": "stuck 2-of-2 Safe"
+  },
+  {
+   "address": "0x2407b9b56f52e3f5aefc4ab69bd7b269702e6905",
+   "raw": "2140259351502727162891248560",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x0b201668eb2fcbffcddc12eec112a1736f620785",
+   "raw": "1045017263433337605203080333",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DPP pool"
+  },
+  {
+   "address": "0x958bad29ca4d03faa13a5ff2ca11891be3fef5d2",
+   "raw": "650599680282255917474436314",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DPP pool"
+  },
+  {
+   "address": "0xbde577b9582aa0305f623b51f1b70c5a118b922a",
+   "raw": "356654766225464853904822834",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x35c1876d2482be2cf06770be1b80a3c4a05e14d2",
+   "raw": "338520358085989349802531840",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x03fea254cfa7434004e8d495725bcbb7ccc40454",
+   "raw": "265431483354000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xf94aafddce82dfd8679adb1e5e0f0c9d5d938d5b",
+   "raw": "137721616183816220000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x67366782805870060151383f4bbff9dab53e5cd6",
+   "raw": "100000000000000000000000000",
+   "contract": true,
+   "codeBytes": 24009,
+   "kind": "contract",
+   "note": "Uniswap v4 PoolManager (our launch-curve liquidity) (contract)"
+  },
+  {
+   "address": "0x9f6d7fb775325d4bb4f84954de9c69e8cade2af9",
+   "raw": "88000000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x97a32b4f8486735075f2cbecff64208fbf2e610a"
+  },
+  {
+   "address": "0x1b902f2ac959589053975b3325f404e85eb50026",
+   "raw": "80700776410672653387529654",
+   "contract": true,
+   "codeBytes": 24548,
+   "kind": "contract",
+   "note": "contract (24548 bytes)"
+  },
+  {
+   "address": "0x5e8e1ed698e9176b50c6de1a18e5b3a0db99aa88",
+   "raw": "50000000000000000000000000",
+   "contract": true,
+   "codeBytes": 10906,
+   "kind": "contract",
+   "note": "our launch-curve hook (contract)"
+  },
+  {
+   "address": "0xccb5197b67e77ee03b4ed3e4e440e44cceae1359",
+   "raw": "46172914790000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xb0357c14756fc59a75a3d253997ba4216a878be8",
+   "raw": "41348186760862986284953111",
+   "contract": true,
+   "codeBytes": 171,
+   "kind": "contract",
+   "note": "Safe proxy"
+  },
+  {
+   "address": "0x4026dacf00255441fe478b0e7a6feefc248965c8",
+   "raw": "27892671843562424173461535",
+   "contract": true,
+   "codeBytes": 171,
+   "kind": "contract",
+   "note": "Safe proxy"
+  },
+  {
+   "address": "0x2621816be08e4279cf881bc640be4089bfaf491a",
+   "raw": "27000000000000000000000000",
+   "contract": true,
+   "codeBytes": 15648,
+   "kind": "contract",
+   "note": "contract (15648 bytes)"
+  },
+  {
+   "address": "0xa2ea20fe2e31224909298bed3f1c267a1ba0c002",
+   "raw": "25000000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x547134707ee75d52dff8fc6de3717053328e96db",
+   "raw": "12899498501498490000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x2ff90a0167c17447ec15fc42fcc1f7e0b7648111",
+   "raw": "11977478292328460614832774",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x7432f332ad071cbd95c8e92c28e5aa7c9177ab29"
+  },
+  {
+   "address": "0x9694d45de2b5c4ce1c07ec9ed3d9e30c3556a525",
+   "raw": "10000000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x0b7ffc1f4ad541a4ed16b40d8c37f0929158d101",
+   "raw": "10000000000000000000000000",
+   "contract": true,
+   "codeBytes": 23406,
+   "kind": "contract",
+   "note": "contract (23406 bytes)"
+  },
+  {
+   "address": "0x03443ec8af8bebeee04a6c44e3410744623e8927",
+   "raw": "7603622157271383883258273",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x3ffe971cea2392bd4408ba1a39585bbd45fd4a85",
+   "raw": "7563576579897058706083166",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x495f5f84614fbb2339011f6c8b3ba6add1756542",
+   "raw": "3790518199562697648256936",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DPP pool"
+  },
+  {
+   "address": "0xdf7e26ecb0681506f7df9736cf1eedc566f297ff",
+   "raw": "2999910000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xc8b04288eab17e28d7d2d9baecd15bcf80ccd48a",
+   "raw": "2517918151150361615880424",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DPP pool"
+  },
+  {
+   "address": "0x1c02d72bbdcbf39f5046bdf75a724df8e51f3728",
+   "raw": "2227471417910206085766717",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa2a71a521a7dee837d1efe6161425656afdd985c",
+   "raw": "2001493148625068397231474",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x3a49eb91ffa0fd32260c3a55724c645461908583",
+   "raw": "1924479645714076912975162",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xaa3d85ad9d128dfecb55424085754f6dfa643eb1",
+   "raw": "1681787174266055366749075",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xc17fe0ccca70f55baee6581c09dd22636e182e5a",
+   "raw": "1640627504718079220938661",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x17c37317ecc453891e3c2385005ab5046516bc03"
+  },
+  {
+   "address": "0xbee74494f276822b8f2e1e6ecb584b82f74427c8",
+   "raw": "1600720693110526172846989",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0xad4dd2faa2332710d2953d39b22ab9245f18d8ef",
+   "raw": "1161747309925000000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xa0a071bf01c9b508854ed0f4d5894682765b3f80",
+   "raw": "1086087100000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x4f59dbe989fd61183ff072edb4ad55d3f4c52080",
+   "raw": "1042454100000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa3451e7ce43db4b43c4a8fca43adf56ed144341e",
+   "raw": "999213000000000000000003",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x570559b859c8d9eadffd94f6fadf8e675b42f9ca"
+  },
+  {
+   "address": "0x7579793c0b61bfaa2a39f24e12ff074e5fedf080",
+   "raw": "822250685770840666668319",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa056f32c94aaa26eb7d9f397df2a173c3c34a68b",
+   "raw": "773148994889356632312543",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DPP pool"
+  },
+  {
+   "address": "0x3f634598e198e038b0ea55ecac04ab7a795d14ce",
+   "raw": "737173000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x40fcf22d2893bec82b4530e544b9adde759d36e9",
+   "raw": "706748824301124620032993",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0xa82f7c9ab67306194d133c6ee0bcf2fbcd4a51ba",
+   "raw": "684000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x570559b859c8d9eadffd94f6fadf8e675b42f9ca"
+  },
+  {
+   "address": "0x76fb307b1b8aca6924ac81ee946078e6f0919c9b",
+   "raw": "592064409029591953710584",
+   "contract": true,
+   "codeBytes": 19176,
+   "kind": "contract",
+   "note": "contract (19176 bytes)"
+  },
+  {
+   "address": "0x966ff6c1a699510ec4ca4e0aec9f76e2f574448c",
+   "raw": "501193395878173142792238",
+   "contract": true,
+   "codeBytes": 171,
+   "kind": "contract",
+   "note": "Safe proxy"
+  },
+  {
+   "address": "0x94f732a8b26672d41e656244eeaa1f93f051565a",
+   "raw": "500000000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x04bc686d3194eb794c28391860710347cb1bbba0",
+   "raw": "447138922166000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x9107041709d120b9eddc49f37bf000a848e4471a",
+   "raw": "366631667074292233301264",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xad2c95d17101e1ed1e48f93999f4d5ecc5911d3a",
+   "raw": "342400631526960466530431",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x480b97ed0014c0ee106531731a44070d44ee1f5a",
+   "raw": "316698522139829932527921",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0xe235d176b0af9b7521c074d0fa07de1258ed48f9",
+   "raw": "242348441299091049544877",
+   "contract": true,
+   "codeBytes": 2032,
+   "kind": "contract",
+   "note": "contract (2032 bytes)"
+  },
+  {
+   "address": "0xea347e6dcbd50358c3db7e53940e5c2e4dbfc8b6",
+   "raw": "236358000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x9d7e1c21a594a718184ae40ff1e7c6446b616bc6",
+   "raw": "214189569730270000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x07c4ec53c48c8077fa195fcb1f7b78d3adb170cf",
+   "raw": "161021100000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x9d4fccea84059eb136528e3999743d7d3eaa28ad",
+   "raw": "114276241558367515523623",
+   "contract": true,
+   "codeBytes": 2032,
+   "kind": "contract",
+   "note": "contract (2032 bytes)"
+  },
+  {
+   "address": "0xb4e5309b4316aeea6c3ac1f3699ed9ee541faefc",
+   "raw": "112747870926642136488338",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xc8b93c4079841353760dc7d268490ed61040d91c",
+   "raw": "109315802781117803418486",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x3cd6d7f5ff977bf8069548ea1f9441b061162b42",
+   "raw": "99480305466461519963703",
+   "contract": true,
+   "codeBytes": 7950,
+   "kind": "contract",
+   "note": "contract (7950 bytes)"
+  },
+  {
+   "address": "0xba12222222228d8ba445958a75a0704d566bf2c8",
+   "raw": "96661034760890928704406",
+   "contract": true,
+   "codeBytes": 24512,
+   "kind": "contract",
+   "note": "contract (24512 bytes)"
+  },
+  {
+   "address": "0x11fbbafe4ba7c0fd9d4e290035a8b69321123b91",
+   "raw": "77831253728237929945052",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0xecf0e6eae1db5f52f9114885ef3eb4e5e323e90c",
+   "raw": "77455689612660732613609",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x3dd1cffa1d726c92422d82f305c5342b20edd7a1",
+   "raw": "71159888625304331518729",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x403b22f3f5fffc6d7879d93781652ba82fb8dc80",
+   "raw": "70054246434372793271885",
+   "contract": true,
+   "codeBytes": 9079,
+   "kind": "contract",
+   "note": "contract (9079 bytes)"
+  },
+  {
+   "address": "0x0f205d28a964f38c87771ec56c704658472ebb7e",
+   "raw": "69927248434976947330333",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xf339d8ce725791e9cd719e26efdb714fb700afcc",
+   "raw": "50699378703964582129286",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x2fc8e39142f72b365de591281f07bbb0968283c5",
+   "raw": "50000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x22f52ac80b4942dcbc66a38db523ae1a34bd02f8",
+   "raw": "50000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0xa1379df0d40549954997852e33aaf385e2859e63",
+   "raw": "49167858553590458851397",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x585ca4572ad4ab8768703ef7e17602c71df66ac8",
+   "raw": "45277823307288390092412",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x17bbfea0dec8c2a23e735076c41a18b68862b45b",
+   "raw": "43265279353493427304082",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa71ebd6c6983e5269f2d94508dd2250594baccca",
+   "raw": "41052800000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x79aea14cc7b9b521c75474a4d2dedc37656a507d",
+   "raw": "36361909247979451700053",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x9a9158492a37664a45fb38f54d08c066c385f5d1",
+   "raw": "33603560348300000000062",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x49167e0f282b1f807607c104985158cd3cad856b",
+   "raw": "31422145637068300360008",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x366c7a1796f888c103e2564b8a76363e0c4ea5e4",
+   "raw": "27387160992355080015140",
+   "contract": true,
+   "codeBytes": 14891,
+   "kind": "contract",
+   "note": "contract (14891 bytes)"
+  },
+  {
+   "address": "0xcd2f087ea682beb4541c1654222ab4a1611bc610",
+   "raw": "26750431504589782158928",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa139097c76e3b3820f171e111f7b32e750574389",
+   "raw": "26597998681053649045661",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xed6fc87423c42c1eb997f89a02e6d045fff811d8",
+   "raw": "24750000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x169252f4c3679f9a34c57597a0ddc0c93b0c3683",
+   "raw": "22896145579360455562229",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x22ec267aff067d1a9abef6440459612fd8dbd20c",
+   "raw": "20000000000000000000000",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x570559b859c8d9eadffd94f6fadf8e675b42f9ca"
+  },
+  {
+   "address": "0x7a8911a242ebe74a7b6600e6b65e3616189fdef2",
+   "raw": "15684000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xace5392c0919bb12621d57d17ad2bae6c0a1ccfc",
+   "raw": "15475546635918833007010",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xc44bf67d7955bca0c548d8d12fa563612af105da",
+   "raw": "13687348081100000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa1e861080c5e83eb2e909305a0f575e98c04489b",
+   "raw": "12974195844019206161614",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x219fbc195130c9f2a3db45c55409dbdc658a14b0",
+   "raw": "12589365152125521985555",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DPP pool"
+  },
+  {
+   "address": "0xc7e0279c73f81159d72edb7516c58fd22a8d1776",
+   "raw": "12081720585496152290959",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xd8a37e14077216046becfbcb711c57883c082675",
+   "raw": "11670092550143266475644",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x17c37317ecc453891e3c2385005ab5046516bc03"
+  },
+  {
+   "address": "0x6c1c420c04f4d563d6588a97693af902b87be5f1",
+   "raw": "10782463964127612978400",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x63eebef87e2dd8245b158df590c9c4fc6cbaa6df",
+   "raw": "10338099214617636751640",
+   "contract": true,
+   "codeBytes": 19176,
+   "kind": "contract",
+   "note": "contract (19176 bytes)"
+  },
+  {
+   "address": "0x864e6677e09a6a6eb16954083fd04dab7616b158",
+   "raw": "9910000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xfe8aeb2f00d2922420edcf73b822e84776f4d8fb",
+   "raw": "9056125000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x7ddec1f9fecedb83c556e645561e65d9bf03c867",
+   "raw": "7329664694086761126150",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xce88686553686da562ce7cea497ce749da109f9f",
+   "raw": "7078252269461635490160",
+   "contract": true,
+   "codeBytes": 2880,
+   "kind": "contract",
+   "note": "contract (2880 bytes)"
+  },
+  {
+   "address": "0x7daedc25c3d0bf505c4471908f8636df7d7156f4",
+   "raw": "5885740583817171619503",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x6a9621fec58e8bef96434c15ed906ce6f42fbe60",
+   "raw": "5714778505585628098806",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x61e8ddbfcc7ba9835d38aa9435467ea93105ef77",
+   "raw": "4869451250035339606690",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0xda59427bd9d4827ec9f751719eb79b0a3e74fa4d"
+  },
+  {
+   "address": "0xe1eb472e71bb8868967e3c8ace603f2543f904e5",
+   "raw": "4422495371750021387418",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xfc1fc50b761931f1ac2d9a55433892beec94b40f",
+   "raw": "3819530571616828818045",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x7f9a4f74d33629c2835fb407416c870cd2d8f77b",
+   "raw": "2660000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x44016b6a506abf6e710e64c83ff802fd73cbc2e9",
+   "raw": "2654536263503237045057",
+   "contract": true,
+   "codeBytes": 2141,
+   "kind": "contract",
+   "note": "contract (2141 bytes)"
+  },
+  {
+   "address": "0x0bac68017d3be74010e9099bd4e01fbe45e9c2f4",
+   "raw": "2574876748240798605386",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xc5d133296e17ba25df0409a6c31607bf3b78e3e3",
+   "raw": "2292495784995234537712",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "our deployer"
+  },
+  {
+   "address": "0xcbce172d7af2616804ab5b2494102daec47b2635",
+   "raw": "2000000000000000000000",
+   "contract": true,
+   "codeBytes": 680,
+   "kind": "contract",
+   "note": "contract (680 bytes)"
+  },
+  {
+   "address": "0xb4593c161f051f5ca601d4364234fff8168afbd5",
+   "raw": "1923700758774707814160",
+   "contract": true,
+   "codeBytes": 7558,
+   "kind": "contract",
+   "note": "contract (7558 bytes)"
+  },
+  {
+   "address": "0xd99a0cc98a843bc868f9ef8417ec0f3036c24cc4",
+   "raw": "1878403349542767008096",
+   "contract": true,
+   "codeBytes": 2032,
+   "kind": "contract",
+   "note": "contract (2032 bytes)"
+  },
+  {
+   "address": "0x3e324a9cebf83e3741250423a4f6af7bf1e022a0",
+   "raw": "1784921437463683537819",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x39fdea8045954c374b016625000936a78932dc05",
+   "raw": "1604038159050401209237",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x9ed564411964c3f797f9cfe20e43984ce6819a7d",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xb429dace2e76a7542aa1f4d8ffbdc27e693c5b3c",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x4a29b652ee994551a45fc7bd84a25bc2733f2544",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa755b6caf81e584d3b1b8623e647422486184ca6",
+   "raw": "1500000000000000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x122c788e60cbc02dc8949a703c6212f72a8683e6",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x04e20067bc7cfd1bd270c1705d962dcdb7dba5dc",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x861bec93aec4db9e34acf797ad784edef8d68e39",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x39f88b7bda0e0d935ca6a34a49e8c29e72fbbd27",
+   "raw": "1500000000000000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x36e9ecc0ab3762fc58fc7b9afdb8721f8eeb52f5",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x2339eda6bb5bfa477873fa937796bb6a696a8bef",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x56251b18fa1f462ef7f891819e8d389e602b19b0",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x1d26ca275880f93b53f16fc44da3f1135dd8fa30",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x13f622cb1df42e80d1c5c69980b9c0c006c2b8c9",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xc6886591c17b6b44aded5ea9f084e037ffc245e8",
+   "raw": "1500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xb552c5194f40fbc5b249ea8bdec78ed5085aafee",
+   "raw": "1500000000000000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x512a5dbbef52ecb95db7d76250046465102eff6a",
+   "raw": "1355539318932511411895",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x01f992f3d7cd825ab881b96b44b34433b673d0ee",
+   "raw": "1180416472297681396492",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x5544ea7e1088d248c7925eebd47f2f659737a97d",
+   "raw": "1152537936704420207356",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xbcbc54163ef0f9dc32be61a32357cb7723734bc2",
+   "raw": "1043199796660602461447",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0xaa3b2dd3165f3393c5567aacdbfce7b4154858ee",
+   "raw": "1000000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x3e4da7ae9a2b26eabf9bf3f40802aaf726ce564e",
+   "raw": "1000000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x6818ff8c0e1674fea138d3e902482dc81801dba1",
+   "raw": "910000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x4f82e73edb06d29ff62c91ec8f5ff06571bdeb29",
+   "raw": "771524206326102191879",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xd514bb5a4d7ffbb11f1dc8bf0fd655cbd4caddff",
+   "raw": "711696618487635421115",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xcb71d8533018cecfb5231d0fa0ff759afd67f06c",
+   "raw": "500000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xb7f28c263c8de3843d57b354e87e496137b7f794",
+   "raw": "455575092197234010712",
+   "contract": true,
+   "codeBytes": 23295,
+   "kind": "contract",
+   "note": "contract (23295 bytes)"
+  },
+  {
+   "address": "0x4fc08c21b66077abacd7f794ec83a7e55fdac6d2",
+   "raw": "227653490613632380484",
+   "contract": true,
+   "codeBytes": 2032,
+   "kind": "contract",
+   "note": "contract (2032 bytes)"
+  },
+  {
+   "address": "0x3f0daf02b9cf0dba7aef41c1531450fda01e8ae9",
+   "raw": "220337770495721112769",
+   "contract": true,
+   "codeBytes": 14116,
+   "kind": "contract",
+   "note": "contract (14116 bytes)"
+  },
+  {
+   "address": "0x830d38c81d7ace996a33299b5f8cfed9ab91fcf3",
+   "raw": "170589761025534768597",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x4935635eca39a676d40e687d79ed48e11027788f",
+   "raw": "163342962148678490326",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xbffec9db5d96f5f8367c3c8e95c25eb8b7d44ad6",
+   "raw": "112737193055774834163",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xd5b927956057075377263aab7f8afc12f85100db",
+   "raw": "108718471023945817834",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0x3e88c9b0e3be6817973a6e629211e702d12c577f"
+  },
+  {
+   "address": "0x302f4d246fc1e283af3239311b8b84bd5a1c7736",
+   "raw": "90688420629999999938",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x9a3fac8e1e948369ecbb2c35ce02bbcaa108d3da",
+   "raw": "89910089920000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x98f6ec80987d0ba5bce1e42c15330f2511ce0740",
+   "raw": "81980555555557347940",
+   "contract": true,
+   "codeBytes": 2032,
+   "kind": "contract",
+   "note": "contract (2032 bytes)"
+  },
+  {
+   "address": "0xf5048d8f9163af17db522abe9faf37735c911320",
+   "raw": "69122748463140712121",
+   "contract": true,
+   "codeBytes": 2711,
+   "kind": "contract",
+   "note": "contract (2711 bytes)"
+  },
+  {
+   "address": "0x984a08f26e40f10a4fefadfa1f1a548ecd0781e8",
+   "raw": "66831277436188727530",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xd807e759b0b7ea707fce08f06e010867f6b71079",
+   "raw": "45546027924130613784",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x7843f5a3533e61235abb7250899e2bcad230d182",
+   "raw": "35125844401784322373",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x7d16053f9985c42fbaabd3e35ed33f486e256b02",
+   "raw": "34984169906430000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xde7259893af7cdbc9fd806c6ba61d22d581d5667",
+   "raw": "31312163619663703965",
+   "contract": true,
+   "codeBytes": 5807,
+   "kind": "contract",
+   "note": "contract (5807 bytes)"
+  },
+  {
+   "address": "0x431922e8ede1ce07ed80c89ac4c302e23dc6ba20",
+   "raw": "30000000000000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x223f26e10a976fd37ab44ba3691256911700bd61",
+   "raw": "30000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xca226bd9c754f1283123d32b2a7cf62a722f8ada",
+   "raw": "28036140591615621254",
+   "contract": true,
+   "codeBytes": 3818,
+   "kind": "contract",
+   "note": "contract (3818 bytes)"
+  },
+  {
+   "address": "0x0a194edb637c0c3007387a8bf821c5c7c8274642",
+   "raw": "26101317343336970714",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x0f21b9a3023e97a748ad17f678514dbc559abad3",
+   "raw": "10151328554682625697",
+   "contract": true,
+   "codeBytes": 1110,
+   "kind": "contract",
+   "note": "contract (1110 bytes)"
+  },
+  {
+   "address": "0xbd51042d3a9ef62d4d93013315ae96a0c1760d7e",
+   "raw": "10151328554682625691",
+   "contract": true,
+   "codeBytes": 1974,
+   "kind": "contract",
+   "note": "contract (1974 bytes)"
+  },
+  {
+   "address": "0x4d8fea814cf65a5f8bc312a1d48041f06453da06",
+   "raw": "10121200000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x903cf528c0c54ecb99991a69e0e095589917a0ce",
+   "raw": "6904903132876633152",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x6ce99ae754ef8fac5d584a2abc2b8ad990a9859d",
+   "raw": "6223190000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x4650c68c3f9f1dfa7d6bd2b7b8b06f166b0cc0b4",
+   "raw": "4437000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x660caec49520c387587d8e3d7844c6714e5e775f",
+   "raw": "3776810000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x8b5cf413214ca9348f047d1af402db1b4e96c060",
+   "raw": "2328458535383786471",
+   "contract": true,
+   "codeBytes": 5392,
+   "kind": "contract",
+   "note": "contract (5392 bytes)"
+  },
+  {
+   "address": "0xf219145db3974b4a863146e0fec016570017fb73",
+   "raw": "2000000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x5132a726dff5e5f13e48515985bb23c23a639875",
+   "raw": "1973852781855739302",
+   "contract": true,
+   "codeBytes": 680,
+   "kind": "contract",
+   "note": "contract (680 bytes)"
+  },
+  {
+   "address": "0x382ffce2287252f930e1c8dc9328dac5bf282ba1",
+   "raw": "1583951547377967965",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x8f186ee468715fb50542eb6cf175354478fa92e8",
+   "raw": "1197125736289939707",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "DODO DVM pool"
+  },
+  {
+   "address": "0x96ed0c548adf1d3a769fe354af02c28d77814f4f",
+   "raw": "944295680000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xbd17237349ecafa359d65a94e0a17ef2ca1e8bfa",
+   "raw": "309800000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x64b4b0c1537015b98c89566dc0fd24e0975b701f",
+   "raw": "284849170000000000",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xc7f1e220f857132c792a0262bbb47c3d28bfc255",
+   "raw": "220860972613030555",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x01984b26025b8e75f77e5a7283203d21db8bac57",
+   "raw": "154470375382557329",
+   "contract": true,
+   "codeBytes": 9079,
+   "kind": "contract",
+   "note": "contract (9079 bytes)"
+  },
+  {
+   "address": "0xc4bedb6b7928f0a168662385e9bb3910306f7d37",
+   "raw": "120000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x8f76e51c7215f58b406b51c05f2f629c46fc8dee",
+   "raw": "113996277424045799",
+   "contract": true,
+   "codeBytes": 11254,
+   "kind": "contract",
+   "note": "contract (11254 bytes)"
+  },
+  {
+   "address": "0x7c0472eba8ca0cbd6fb98088dbbd47095c8607e3",
+   "raw": "111000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x0b4465cb91f7a784faa39df1de3602eabcd36326",
+   "raw": "42826788613386244",
+   "contract": true,
+   "codeBytes": 5751,
+   "kind": "contract",
+   "note": "contract (5751 bytes)"
+  },
+  {
+   "address": "0xac798480d1a5c3d576fa4361fdb27b0c6f0f5d3b",
+   "raw": "36708749852998009",
+   "contract": true,
+   "codeBytes": 21770,
+   "kind": "contract",
+   "note": "contract (21770 bytes)"
+  },
+  {
+   "address": "0xdb93302c0ce3c37294498e0df11b3f098da200b8",
+   "raw": "9402156930825096",
+   "contract": true,
+   "codeBytes": 2032,
+   "kind": "contract",
+   "note": "contract (2032 bytes)"
+  },
+  {
+   "address": "0x9a39f9b093987e62a50597b93137d8542eb2953e",
+   "raw": "1336191118436637",
+   "contract": true,
+   "codeBytes": 11293,
+   "kind": "contract",
+   "note": "contract (11293 bytes)"
+  },
+  {
+   "address": "0x1b7360e273fecf22080480ccf39e3700a76fa5dd",
+   "raw": "1000000000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xe735a5414be163edf6b9785dc131dbbdae5ad31e",
+   "raw": "421280919620210",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0xbe9a66e49503e84ae59a4d0545365aabedf33b40"
+  },
+  {
+   "address": "0xfe1cfa3dcaa3d17a31f2ed8a34555984d82c0114",
+   "raw": "962275795618",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x7ae9d3966a16409b1d8f251dd769f6aa8d4371ab",
+   "raw": "842147353102",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x93e22b8c0b6a5d75bdcca3cb6f892c2e83e20e28",
+   "raw": "809229757807",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0xbb0a92b6f6394279823887c86c4d57c45fd42315",
+   "raw": "676870584118",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x0000000ac4c0816c6015107c58c2cdc7297d51e7",
+   "raw": "314968139759",
+   "contract": true,
+   "codeBytes": 24235,
+   "kind": "contract",
+   "note": "contract (24235 bytes)"
+  },
+  {
+   "address": "0xad0dc2f9fd0d5e70383813d79c4648ea6218a880",
+   "raw": "300000000000",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xa2ffeb4d1a933d73f0f3f05cea96ae2a8f2c299d",
+   "raw": "213665598571",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xbc7ce8733424a396a4d220756212a9b3c0c4db7d",
+   "raw": "168977084158",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x0319000133d3ada02600f0875d2cf03d442c3367",
+   "raw": "42445199528",
+   "contract": true,
+   "codeBytes": 17964,
+   "kind": "contract",
+   "note": "contract (17964 bytes)"
+  },
+  {
+   "address": "0xc9ea080eb14efa0d3cb197d182ed245dedcc4843",
+   "raw": "16135970973",
+   "contract": true,
+   "codeBytes": 11293,
+   "kind": "contract",
+   "note": "contract (11293 bytes)"
+  },
+  {
+   "address": "0xcc2da7e2fe5c073759dc1d9ffd43b7aa83ab745f",
+   "raw": "16105144553",
+   "contract": true,
+   "codeBytes": 11293,
+   "kind": "contract",
+   "note": "contract (11293 bytes)"
+  },
+  {
+   "address": "0x09d06b0253766e731e1919602d43d3a70cfde3b9",
+   "raw": "14864709750",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x50db1042d664647e87b44407363e6d434f7e4641",
+   "raw": "10000000000",
+   "contract": true,
+   "codeBytes": 9079,
+   "kind": "contract",
+   "note": "contract (9079 bytes)"
+  },
+  {
+   "address": "0x2f84398c62417fd7e94fe13578ceed09b861c13f",
+   "raw": "6460479803",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x282b0785ec0721957cf2c59dc794a5b58e43f64c",
+   "raw": "2972941951",
+   "contract": true,
+   "codeBytes": 14891,
+   "kind": "contract",
+   "note": "contract (14891 bytes)"
+  },
+  {
+   "address": "0xdc749ea554fa29b32ce1ae4197c05678bd7ad61d",
+   "raw": "1794362031",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0xc000000be68420c4be47ee7004d0c69dfe57fd34",
+   "raw": "1017133770",
+   "contract": true,
+   "codeBytes": 23,
+   "kind": "wallet",
+   "note": "wallet with a delegation (EIP-7702)"
+  },
+  {
+   "address": "0x67db48f79b5bd7b5a3a7fcf6fb39c84b53237363",
+   "raw": "518476",
+   "contract": true,
+   "codeBytes": 9079,
+   "kind": "contract",
+   "note": "contract (9079 bytes)"
+  },
+  {
+   "address": "0x191f6b80ac3aa6d8e20ab0b074eca2eb6cd1bf45",
+   "raw": "49648",
+   "contract": true,
+   "codeBytes": 11254,
+   "kind": "contract",
+   "note": "contract (11254 bytes)"
+  },
+  {
+   "address": "0x8adccf4eb88c3ce29f8e16025149939fa33fa25d",
+   "raw": "36865",
+   "contract": true,
+   "codeBytes": 11695,
+   "kind": "contract",
+   "note": "contract (11695 bytes)"
+  },
+  {
+   "address": "0xbc9b01d553ad6c62826ecc201f34f39cdc362243",
+   "raw": "20901",
+   "contract": true,
+   "codeBytes": 9077,
+   "kind": "contract",
+   "note": "contract (9077 bytes)"
+  },
+  {
+   "address": "0x98432704c902ac620e7f56a5933ef759cd3e05b0",
+   "raw": "1311",
+   "contract": true,
+   "codeBytes": 45,
+   "kind": "contract",
+   "note": "clone of 0xbe9a66e49503e84ae59a4d0545365aabedf33b40"
+  },
+  {
+   "address": "0x2fa4334cfd7c56a0e7ca02bd81455205fcbdc5e9",
+   "raw": "19",
+   "contract": true,
+   "codeBytes": 6522,
+   "kind": "contract",
+   "note": "contract (6522 bytes)"
+  },
+  {
+   "address": "0x7805e3473a5c2443440a84270889dcdbbd968fb7",
+   "raw": "4",
+   "contract": true,
+   "codeBytes": 22142,
+   "kind": "contract",
+   "note": "contract (22142 bytes)"
+  },
+  {
+   "address": "0xcc4734172e8a632c33d798e2490dfbc1567dfa10",
+   "raw": "3",
+   "contract": false,
+   "codeBytes": 0,
+   "kind": "wallet",
+   "note": ""
+  },
+  {
+   "address": "0x1f8c3f9df4d679dc254a1533b015c425d5e04c68",
+   "raw": "2",
+   "contract": true,
+   "codeBytes": 21770,
+   "kind": "contract",
+   "note": "contract (21770 bytes)"
+  },
+  {
+   "address": "0x5d8a718fe5a77ab9135841a7ede728bbcfbafa60",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 22276,
+   "kind": "contract",
+   "note": "contract (22276 bytes)"
+  },
+  {
+   "address": "0xa6ab8353ee01c63bb874386411e211b691b37242",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 2422,
+   "kind": "contract",
+   "note": "contract (2422 bytes)"
+  },
+  {
+   "address": "0x3652ea8af11ea3169669a8884abc32efbc772fb8",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 2422,
+   "kind": "contract",
+   "note": "contract (2422 bytes)"
+  },
+  {
+   "address": "0xddafaee37710700ac55bfa19bcf4a2ad39c18d0c",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 24080,
+   "kind": "contract",
+   "note": "contract (24080 bytes)"
+  },
+  {
+   "address": "0x1111111254eeb25477b68fb85ed929f73a960582",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 22484,
+   "kind": "contract",
+   "note": "contract (22484 bytes)"
+  },
+  {
+   "address": "0xad206581fa35d2879ca6d9170b73a2480d065e44",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 15442,
+   "kind": "contract",
+   "note": "contract (15442 bytes)"
+  },
+  {
+   "address": "0x2487bfda096fc595bb021b2e2a2cf3bf7f0e33ce",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 24294,
+   "kind": "contract",
+   "note": "contract (24294 bytes)"
+  },
+  {
+   "address": "0x8e9c02d5afaecd33367411c470a5798dd75a4599",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 24031,
+   "kind": "contract",
+   "note": "contract (24031 bytes)"
+  },
+  {
+   "address": "0x3ce8942c7811846070949126be6992a380205955",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 17185,
+   "kind": "contract",
+   "note": "contract (17185 bytes)"
+  },
+  {
+   "address": "0xf081470f5c6fbccf48cc4e5b82dd926409dcdd67",
+   "raw": "1",
+   "contract": true,
+   "codeBytes": 12810,
+   "kind": "contract",
+   "note": "contract (12810 bytes)"
+  }
+ ]
+}

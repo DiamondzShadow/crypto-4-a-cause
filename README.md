@@ -1,0 +1,75 @@
+# Crypto 4 A Cause
+
+**Give to causes you can check for yourself.** Crypto 4 A Cause is a giving platform on **Arbitrum One**: donors give
+USDC, C4C or Bitcoin to vetted charities, every gift waits under the charity's own wallet until the charity claims it,
+and the platform never holds the money.
+
+Live at **[crypto4ac.com](https://crypto4ac.com)** · Papers: [whitepaper](docs/papers/whitepaper.md),
+[how it works](docs/papers/how-it-works.md)
+
+## How it works
+
+1. **A charity lists itself.** It proves its payout wallet by signature, passes business verification (Sumsub), and,
+   for US charities, is matched against the IRS list of tax-exempt organizations (Publication 78). A reviewer approves it.
+2. **A donor gives.**
+   - **USDC** goes into `CharityClaims` on Arbitrum under the charity's wallet. The charity claims it when ready and
+     accepts the 2.5% platform fee in the same transaction (2% if it has 1,000,000 C4C locked). Claims are gasless:
+     the charity signs an EIP-712 message and a keeper submits it. A gift unclaimed after a year can go back to the donor.
+   - **C4C** goes straight to the charity's wallet, with no fee.
+   - **Bitcoin** either stays Bitcoin in the charity's own two-key vault (P2WSH: the charity's key and a platform
+     co-signer that signs only claims paying the fee; the charity alone after a year), or is converted on arrival by
+     BOB Gateway to USDC or cbBTC on Base and split 97.5% / 2.5% on-chain.
+3. **C4C holders steer grants.** Locked C4C (`C4CLock`) is voting power over how a grant pool is shared among listed
+   charities (`C4CGrantGovernor` → 2-day `Timelock` → `EpochDistributor`). The treasury Safe can't vote.
+
+C4C is a governance and utility token: no share of fees, revenue or profits. C4C bridges between Arbitrum, Base,
+Robinhood Chain and BOB on Chainlink CCIP 2.0.
+
+## On Arbitrum One
+
+All administered by the Arbitrum Safe [`0x18b2b2ce7d05Bfe0883Ff874ba0C536A89D07363`](https://arbiscan.io/address/0x18b2b2ce7d05Bfe0883Ff874ba0C536A89D07363); sources verified on Sourcify.
+
+| Contract | Address |
+|---|---|
+| CharityClaims (USDC gifts, fee at claim) | [`0x1AC1890FBe14C3d923f77BFc58824Fa1593f0E1e`](https://arbiscan.io/address/0x1AC1890FBe14C3d923f77BFc58824Fa1593f0E1e) |
+| C4C token | [`0x3687daCD1b70447Aa4fD9073cF2F4E3cD1aA335D`](https://arbiscan.io/address/0x3687daCD1b70447Aa4fD9073cF2F4E3cD1aA335D) |
+| C4CLock (voting power, fee discount) | [`0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8`](https://arbiscan.io/address/0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8) |
+| C4C Founder Pass (70, fixed) | [`0x343Fe1B08b33aa1D6ba5D177922ECa3E15A09e76`](https://arbiscan.io/address/0x343Fe1B08b33aa1D6ba5D177922ECa3E15A09e76) |
+| C4CGrantGovernor | [`0x0fed52063C876eB70219E58Ab6C6578bF3d0ee84`](https://arbiscan.io/address/0x0fed52063C876eB70219E58Ab6C6578bF3d0ee84) |
+| GrantPool | [`0xb476C75a30Fa022d993376BCF96855bdf3886d0E`](https://arbiscan.io/address/0xb476C75a30Fa022d993376BCF96855bdf3886d0E) |
+| Timelock (2 days) | [`0xe021a9b8C9939a32D7979cF05eB010AC38224334`](https://arbiscan.io/address/0xe021a9b8C9939a32D7979cF05eB010AC38224334) |
+| EpochDistributor | [`0xF71372dD4b54C755a96cA49b7aB8D95c80671265`](https://arbiscan.io/address/0xF71372dD4b54C755a96cA49b7aB8D95c80671265) |
+| StrategicReserve (endowment) | [`0xA7Be81eB6e8Ce363D73387d1898A6cC3e2d2488D`](https://arbiscan.io/address/0xA7Be81eB6e8Ce363D73387d1898A6cC3e2d2488D) |
+| CCIP 2.0 BurnMintTokenPool (C4C) | [`0x51BB2E6FaF394DFD110300CcC4c0A94A2d5325db`](https://arbiscan.io/address/0x51BB2E6FaF394DFD110300CcC4c0A94A2d5325db) |
+
+Full record, including Base, BOB and Robinhood Chain: [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
+
+## What's in this repository
+
+| Folder | What |
+|---|---|
+| `contracts/` | Solidity (Foundry, OpenZeppelin 5): CharityClaims, C4CLock, governance, Founder Pass, endowment, Bitcoin donation router |
+| `ccip/` | Chainlink CCIP 2.0 setup for C4C across Arbitrum, Base, Robinhood Chain and BOB |
+| `src/` | The site: React, Vite, Tailwind, thirdweb in-app wallets |
+| `server/` | The API (Bun, Hono, MongoDB): applications and checks, gasless claims, Bitcoin vaults and conversion, alerts, the review desk |
+| `keepers/` | Background jobs |
+| `docs/` | Papers, legal drafts shown on the site, Bitcoin routes design, deployment record |
+
+## Run it
+
+```bash
+# Contracts
+cd contracts && forge install && forge test
+
+# Site
+bun install && bun run dev
+
+# API (needs MongoDB; see server/src/index.ts for the environment it reads)
+cd server && bun install && bun run src/index.ts
+# End-to-end API tests (uses a throwaway collection prefix)
+MONGO_URI=... MONGO_DB=... bun scripts/e2e.ts
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

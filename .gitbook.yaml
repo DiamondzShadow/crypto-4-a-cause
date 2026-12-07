@@ -1,0 +1,6 @@
+# GitBook Git Sync: the Crypto 4 A Cause docs live in docs/papers.
+root: ./docs/papers/
+
+structure:
+  readme: README.md
+  summary: SUMMARY.md
