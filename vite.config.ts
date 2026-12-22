@@ -9,6 +9,10 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
+  // The AnomaPay SDK's wasm bindings resolve their .wasm from import.meta.url, which pre-bundling breaks.
+  optimizeDeps: {
+    exclude: ["@anomaorg/arm-bindings"],
+  },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
     alias: {

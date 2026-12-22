@@ -17,6 +17,7 @@ import { smallCaps } from "@/components/site/SiteHeader";
 import { Folio, wrap } from "@/components/site/editorial";
 import WalletButton from "@/components/site/WalletButton";
 import envelope from "@/assets/photos/envelope.webp";
+import AnomaPayGift from "@/components/give/AnomaPayGift";
 
 const PRESETS = [25, 50, 100, 250];
 const usd = (raw: bigint) => `$${(Number(raw) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -45,6 +46,8 @@ const GivePrivately = () => {
   const [step, setStep] = useState<Step>("idle");
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
+  // An AnomaPay gift left in progress in this browser reopens on AnomaPay.
+  const [method, setMethod] = useState<"wallet" | "anomapay">(() => (typeof localStorage !== "undefined" && localStorage.getItem("c4c-anomapay-gift") ? "anomapay" : "wallet"));
 
   const [params] = useSearchParams();
   useEffect(() => {
@@ -157,7 +160,7 @@ const GivePrivately = () => {
         <section className={`${wrap} py-14`}>
           <Folio>Sent</Folio>
           <p className="m-0 mt-4 max-w-[860px] font-editorial text-[40px] leading-[1.15] md:text-[52px]">
-            Your gift is waiting for {paid.charityName} to claim. They receive {usd(toCharity)}, and {usd(fee)} supports the platform.
+            Your gift is waiting for {paid.charityName} to claim. They receive {usd(splitUsdc(BigInt(paid.amount)).toCharity)}, and {usd(splitUsdc(BigInt(paid.amount)).fee)} supports the platform.
           </p>
           <div className="mt-8 max-w-[860px] border-y border-ed-line py-5">
             <p className="m-0 text-[17px] text-[#3A352F]">
@@ -205,6 +208,13 @@ const GivePrivately = () => {
           {/* 2. Gift and receipt */}
           <div>
             <Folio>2 · Gift</Folio>
+            {method === "anomapay" && (
+              <p className="m-0 mt-4 text-[15px] leading-[1.6] text-[#3A352F]">
+                From AnomaPay, the gift is what you send to its one-time address, less AnomaPay's fee. Your receipt is sealed
+                for that amount when the gift goes through.
+              </p>
+            )}
+            <div className={method === "anomapay" ? "hidden" : ""}>
             <div className="mt-4 flex flex-wrap gap-2">
               {PRESETS.map((p) => (
                 <button key={p} type="button" onClick={() => setAmount(String(p))} aria-pressed={amount === String(p)}
@@ -213,9 +223,11 @@ const GivePrivately = () => {
             </div>
             <label className={`mt-5 block ${smallCaps} text-ed-muted`} htmlFor="pg-amount">Amount in USDC</label>
             <input id="pg-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} className="mt-2 w-full border-b border-ed-ink bg-transparent py-2 font-editorial text-[32px] outline-none" />
+            </div>
             <label className={`mt-5 block ${smallCaps} text-ed-muted`} htmlFor="pg-note">A note for your receipt (optional)</label>
             <input id="pg-note" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} className="mt-2 w-full border-b border-ed-ink bg-transparent py-2 text-[17px] outline-none" placeholder="In memory of…" />
             <p className="m-0 mt-2 text-[14px] text-ed-muted">The note stays in your receipt file. It never goes on chain.</p>
+            <div className={method === "anomapay" ? "hidden" : ""}>
             <div className="mt-6 border-t border-ed-line">
               <div className={row}><span className="text-[15px]">To {charity?.organization_name ?? "the charity"}</span><span className="font-editorial text-[22px]">{usd(toCharity)}</span></div>
               <div className={row}><span className="text-[15px] text-ed-muted">Platform fee (2.5%)</span><span className="text-[15px] text-ed-muted">{usd(fee)}</span></div>
@@ -233,11 +245,32 @@ const GivePrivately = () => {
                 </button>
               </div>
             )}
+            </div>
           </div>
 
           {/* 3. Pay */}
           <div>
             <Folio>3 · Pay</Folio>
+            <div className="mt-4 flex gap-2" role="radiogroup" aria-label="Pay from">
+              {([["wallet", "From a wallet"], ["anomapay", "From AnomaPay"]] as const).map(([m, t]) => (
+                <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
+                  className={`min-h-[44px] flex-1 border px-3 text-[15px] ${method === m ? "border-ed-ink bg-ed-ink text-ed-bg" : "border-ed-line"}`}>{t}</button>
+              ))}
+            </div>
+            {method === "anomapay" ? (
+              <>
+                <ul className="m-0 mt-4 list-none border-t border-ed-line p-0 text-[15px] leading-[1.6] text-[#3A352F]">
+                  <li className="border-b border-ed-line py-3.5">On chain, the gift comes from AnomaPay's shared forwarder, used by everyone who pays from AnomaPay: no wallet of yours appears.</li>
+                  <li className="border-b border-ed-line py-3.5">AnomaPay's proving service sees the transfer it proves (amount, charity, receipt seal), as it does for every AnomaPay payment. It can't change it.</li>
+                  <li className="border-b border-ed-line py-3.5">A private gift can't be taken back once given. Until then, you can send the money back to your AnomaPay account.</li>
+                </ul>
+                <AnomaPayGift
+                  charity={charity}
+                  label={label}
+                  onPaid={(r) => { setPaid(r); downloadReceipt(r); }}
+                />
+              </>
+            ) : (<>
             <ul className="m-0 mt-4 list-none border-t border-ed-line p-0 text-[15px] leading-[1.6] text-[#3A352F]">
               <li className="border-b border-ed-line py-3.5">The gift waits in the same escrow as every Crypto 4 A Cause gift, and the charity claims it as usual.</li>
               <li className="border-b border-ed-line py-3.5">The charity's escrow records the private-gift contract as the giver, so its gift list doesn't show you.</li>
@@ -252,6 +285,7 @@ const GivePrivately = () => {
               </button>
             )}
             {account && !savedSealed && <p className="m-0 mt-3 text-[14px] text-ed-muted">Seal and download your receipt first.</p>}
+            </>)}
           </div>
         </section>
       )}

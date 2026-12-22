@@ -48,7 +48,9 @@ export function downloadReceipt(r: PrivateGiftReceipt) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `c4c-private-gift-${r.receipt.slice(2, 10)}.json`;
+  // An AnomaPay gift's key file has no receipt yet: name it by its date, never by its secret.
+  const sealed = /^0x[0-9a-fA-F]{64}$/.test(r.receipt ?? "");
+  a.download = sealed ? `c4c-private-gift-${r.receipt.slice(2, 10)}.json` : `c4c-private-gift-key-${r.createdAt.slice(0, 10)}-${Date.now().toString(36)}.json`;
   a.style.display = "none";
   document.body.appendChild(a); // some browsers ignore a click on a link that isn't in the page
   a.click();
@@ -74,6 +76,9 @@ export async function checkReceipt(text: string): Promise<CheckResult> {
     r = JSON.parse(text);
   } catch {
     return { ok: false, reason: "That isn't a receipt file." };
+  }
+  if (r?.kind === "c4c-private-gift" && (r as { via?: string }).via === "anomapay") {
+    return { ok: false, reason: "This is the key file of an AnomaPay gift, not a receipt. Ask the donor for the paid receipt." };
   }
   if (r?.kind !== "c4c-private-gift" || !/^0x[0-9a-fA-F]{64}$/.test(r.secret ?? "") || !isAddress(r.charity ?? "") || !/^\d+$/.test(r.amount ?? "") || (r.label != null && typeof r.label !== "string")) {
     return { ok: false, reason: "That isn't a Crypto 4 A Cause private-gift receipt." };

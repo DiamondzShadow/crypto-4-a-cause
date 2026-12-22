@@ -7,7 +7,7 @@ and the platform never holds the money.
 Live at **[crypto4ac.com](https://crypto4ac.com)** · Papers: [whitepaper](docs/papers/whitepaper.md),
 [how it works](docs/papers/how-it-works.md) · Article: [A gift should travel like a sealed letter](https://diamondz.one/journal/give-to-causes-you-can-check/)
 
-*Snapshot of the live code as of December 22, 2026 (Give with Face ID and Give privately included). 174 contract tests (`forge test`) and 306 end-to-end API checks
+*Snapshot of the live code as of December 22, 2026 (Give with Face ID and Give privately, with paying from AnomaPay, included). 174 contract tests (`forge test`) and 306 end-to-end API checks
 (`server/scripts/e2e.ts`). The contracts have not had an external audit.*
 
 ## How it works
@@ -57,11 +57,54 @@ Full record, including Base, BOB and Robinhood Chain: [docs/DEPLOYMENTS.md](docs
 | `ccip/` | Chainlink CCIP 2.0 setup for C4C across Arbitrum, Base, Robinhood Chain and BOB |
 | `src/` | The site: React, Vite, Tailwind, thirdweb in-app wallets (email, Google or a passkey) |
 | `src/components/donate/GiveWithFaceId.tsx`, `src/lib/permit.ts` | Give with Face ID: a passkey wallet in one step; USDC gifts in one signature (EIP-2612 permit + `CharityClaims.donateWithPermit`); card or Apple Pay top-up to the donor's own wallet; "Own your key" with a passkey-only Coinbase Smart Wallet, checked on chain by Arbitrum's P-256 precompile |
-| `contracts/src/PrivateGifts.sol`, `src/pages/GivePrivately.tsx`, `src/lib/privateGift.ts` | Give privately (crypto4ac.com/give-privately): the gift lands in CharityClaims under the charity with the PrivateGifts contract as giver; the donor keeps a sealed receipt (keccak256 of a browser-made secret, the charity, the amount and a private note) that a charity checks in the browser against the chain. The callers are screened against the sanctions list, and gifts unclaimed after a year and a month move on to a fixed fallback charity. 9 Arbitrum fork tests. Paying from a shielded AnomaPay balance is next. |
+| `contracts/src/PrivateGifts.sol`, `src/pages/GivePrivately.tsx`, `src/lib/privateGift.ts` | Give privately (crypto4ac.com/give-privately): the gift lands in CharityClaims under the charity with the PrivateGifts contract as giver; the donor keeps a sealed receipt (keccak256 of a browser-made secret, the charity, the amount and a private note) that a charity checks in the browser against the chain. The callers are screened against the sanctions list, and gifts unclaimed after a year and a month move on to a fixed fallback charity. 9 Arbitrum fork tests. |
+| `src/lib/anomaGift.ts`, `src/components/give/AnomaPayGift.tsx`, `scripts/anomapay-fork-test.sh` | Give privately from AnomaPay: see below |
 | `src/components/onyx/` | The homepage from our Onyx design: a sunflower drafted in 3D on a 2D canvas, roots routed (A*) around the text to the three ways to give, a garden the wind carries off; Photo, Paper or Ink |
 | `server/` | The API (Bun, Hono, MongoDB): applications and checks, gasless claims, Bitcoin vaults and conversion, alerts, the review desk |
 | `keepers/` | Background jobs |
 | `docs/` | Papers, legal drafts shown on the site, Bitcoin routes design, deployment record |
+
+
+## Give privately from AnomaPay
+
+On crypto4ac.com/give-privately, "From AnomaPay" lets a donor give from their shielded [AnomaPay](https://anomapay.app) balance:
+
+1. The page makes a one-time AnomaPay account for the gift, from a random key held only in the donor's browser and
+   in a key file they download.
+2. The donor sends USDC on Arbitrum to its address from their own AnomaPay account: a private transfer.
+3. The page builds one AnomaPay transaction with the AnomaPay SDK (`@anomaorg/anoma-app-sdk` 2.0.1) and signs it in
+   the browser. The USDC leaves the shielded pool to AnomaPay's GenericCallForwarder, which in the same transaction
+   approves exactly the gift amount to PrivateGifts and calls `give(charity, amount, receipt)`.
+
+On chain, the payer is AnomaPay's shared forwarder, used by everyone who pays from AnomaPay, and the donor of record is
+PrivateGifts. The donor's receipt is sealed for the final amount, as for any private gift.
+
+Safeguards: AnomaPay's Arbitrum protocol adapter and both forwarders are pinned in the code, and a configuration naming
+others is refused; the fee can't exceed the one shown to the donor; a failed attempt returns to the balance, from
+which the donor can give again or send everything back to their own AnomaPay address.
+
+| AnomaPay on Arbitrum | Address |
+|---|---|
+| Protocol adapter | [`0xA9aA67D47688DAD3617F769f35565e1d57460Dd7`](https://arbiscan.io/address/0xA9aA67D47688DAD3617F769f35565e1d57460Dd7) |
+| GenericCallForwarder | [`0x3d1b38a35233f5ea0f5a5d52784d9aba7559b18c`](https://arbiscan.io/address/0x3d1b38a35233f5ea0f5a5d52784d9aba7559b18c) |
+| ERC-20 forwarder | [`0xbb8271de03007c0d117c9380d9705a2f087b1fe2`](https://arbiscan.io/address/0xbb8271de03007c0d117c9380d9705a2f087b1fe2) |
+
+`scripts/anomapay-fork-test.sh` runs a gift through AnomaPay's real GenericCallForwarder on a local fork of Arbitrum
+One, called the way AnomaPay's protocol adapter calls it, with the forwarder input built by the page's own code and
+encoded by the AnomaPay SDK:
+
+```
+ok    one new gift in CharityClaims (#4)
+ok    donor of record is PrivateGifts, not a wallet
+ok    gift is for the charity
+ok    gift amount
+ok    gift is waiting for the charity to claim
+ok    no USDC left in the shared forwarder
+ok    no allowance left in the shared forwarder
+ok    a caller other than AnomaPay's adapter is refused
+```
+
+AnomaPay isn't offered in every region (its services answer 451), and the page says so to a donor where it isn't.
 
 ## Run it
 
