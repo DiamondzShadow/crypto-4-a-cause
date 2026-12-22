@@ -30,6 +30,7 @@ const EditApplication = lazy(() => import("./pages/EditApplication"));
 const DonorOnboarding = lazy(() => import("./pages/DonorOnboarding"));
 const DonorDashboard = lazy(() => import("./pages/DonorDashboard"));
 const Donate = lazy(() => import("./pages/Donate"));
+const GivePrivately = lazy(() => import("./pages/GivePrivately"));
 const Govern = lazy(() => import("./pages/Govern"));
 const AdminDesk = lazy(() => import("./pages/admin/AdminDesk"));
 const AdminFile = lazy(() => import("./pages/admin/AdminFile"));
@@ -66,6 +67,7 @@ const App = () => (
                     <Route path="/apply" element={<CharityApply />} />
                     <Route path="/donor-dashboard" element={<DonorDashboard />} />
                     <Route path="/donate" element={<Donate />} />
+                    <Route path="/give-privately" element={<GivePrivately />} />
                     <Route path="/govern" element={<Govern />} />
                     <Route path="/lock" element={<Lock />} />
                     <Route path="/founders" element={<Founders />} />

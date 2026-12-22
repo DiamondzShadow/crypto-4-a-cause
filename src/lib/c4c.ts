@@ -61,7 +61,7 @@ export const SITE_WALLETS = [
 // Thirdweb clientId is a publishable identifier (safe to ship in client code).
 const THIRDWEB_CLIENT_ID =
   (import.meta.env.VITE_THIRDWEB_CLIENT_ID as string | undefined) ||
-  "6c3c7d848f86732335dd6e8cb30eb2aa";
+  "b1c4d85a2601e8268c98039ccb1de1db"; // owner 12-22: the working key (6c3c… returns 401)
 
 export const thirdwebConfigured = !!THIRDWEB_CLIENT_ID;
 

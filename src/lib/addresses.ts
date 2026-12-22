@@ -27,3 +27,10 @@ export const C4C_LOCK = "0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8";
 export const FOUNDER_PASS = "0x343Fe1B08b33aa1D6ba5D177922ECa3E15A09e76";
 /** The endowment (StrategicReserve) on Arbitrum. */
 export const STRATEGIC_RESERVE = ARB_GOVERNANCE.reserve;
+/**
+ * Arbitrum One: private gifts. A gift paid through this contract lands in CharityClaims with the contract, not a person,
+ * as its donor of record; the donor keeps a sealed receipt. Gifts never claimed within 365 + 30 days, and stray USDC,
+ * go on to the fallback charity Safe 0x6052C6559eD5e5CbE74Ac0D42205Ad4A1CFBEd43. Deployed 2026-12-22, Sourcify exact.
+ */
+export const PRIVATE_GIFTS = "0xF8FdE3050f22C501CA902F838fa6128B256903EC";
+export const PRIVATE_GIFTS_FROM_BLOCK = 535555752;

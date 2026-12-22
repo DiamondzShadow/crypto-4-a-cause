@@ -515,6 +515,11 @@ const Donate = () => {
               <p className="m-0 mt-4 text-[13px] text-ed-muted">
                 Wallets on sanctions lists can’t give or receive. The charity issues donation acknowledgments. <Link to="/legal/donations">How donations work</Link>
               </p>
+              {isUsdc && (
+                <p className="m-0 mt-3 text-[13px] text-ed-muted">
+                  Rather the charity didn't see your wallet? <Link to={`/give-privately?charity=${encodeURIComponent(charity.id)}`}>Give privately</Link>
+                </p>
+              )}
             </>
         </div>
         )}

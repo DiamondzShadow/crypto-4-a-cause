@@ -7,7 +7,7 @@ and the platform never holds the money.
 Live at **[crypto4ac.com](https://crypto4ac.com)** · Papers: [whitepaper](docs/papers/whitepaper.md),
 [how it works](docs/papers/how-it-works.md) · Article: [A gift should travel like a sealed letter](https://diamondz.one/journal/give-to-causes-you-can-check/)
 
-*Snapshot of the live code as of December 22, 2026 (Give with Face ID included). 174 contract tests (`forge test`) and 306 end-to-end API checks
+*Snapshot of the live code as of December 22, 2026 (Give with Face ID and Give privately included). 174 contract tests (`forge test`) and 306 end-to-end API checks
 (`server/scripts/e2e.ts`). The contracts have not had an external audit.*
 
 ## How it works
@@ -36,6 +36,7 @@ All administered by the Arbitrum Safe [`0x18b2b2ce7d05Bfe0883Ff874ba0C536A89D073
 | Contract | Address |
 |---|---|
 | CharityClaims (USDC gifts, fee at claim) | [`0x1AC1890FBe14C3d923f77BFc58824Fa1593f0E1e`](https://arbiscan.io/address/0x1AC1890FBe14C3d923f77BFc58824Fa1593f0E1e) |
+| PrivateGifts (gives into CharityClaims with no donor wallet on the record) | [`0xF8FdE3050f22C501CA902F838fa6128B256903EC`](https://arbiscan.io/address/0xF8FdE3050f22C501CA902F838fa6128B256903EC) |
 | C4C token | [`0x3687daCD1b70447Aa4fD9073cF2F4E3cD1aA335D`](https://arbiscan.io/address/0x3687daCD1b70447Aa4fD9073cF2F4E3cD1aA335D) |
 | C4CLock (voting power, fee discount) | [`0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8`](https://arbiscan.io/address/0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8) |
 | C4C Founder Pass (70, fixed) | [`0x343Fe1B08b33aa1D6ba5D177922ECa3E15A09e76`](https://arbiscan.io/address/0x343Fe1B08b33aa1D6ba5D177922ECa3E15A09e76) |
@@ -56,6 +57,7 @@ Full record, including Base, BOB and Robinhood Chain: [docs/DEPLOYMENTS.md](docs
 | `ccip/` | Chainlink CCIP 2.0 setup for C4C across Arbitrum, Base, Robinhood Chain and BOB |
 | `src/` | The site: React, Vite, Tailwind, thirdweb in-app wallets (email, Google or a passkey) |
 | `src/components/donate/GiveWithFaceId.tsx`, `src/lib/permit.ts` | Give with Face ID: a passkey wallet in one step; USDC gifts in one signature (EIP-2612 permit + `CharityClaims.donateWithPermit`); card or Apple Pay top-up to the donor's own wallet; "Own your key" with a passkey-only Coinbase Smart Wallet, checked on chain by Arbitrum's P-256 precompile |
+| `contracts/src/PrivateGifts.sol`, `src/pages/GivePrivately.tsx`, `src/lib/privateGift.ts` | Give privately (crypto4ac.com/give-privately): the gift lands in CharityClaims under the charity with the PrivateGifts contract as giver; the donor keeps a sealed receipt (keccak256 of a browser-made secret, the charity, the amount and a private note) that a charity checks in the browser against the chain. The callers are screened against the sanctions list, and gifts unclaimed after a year and a month move on to a fixed fallback charity. 9 Arbitrum fork tests. Paying from a shielded AnomaPay balance is next. |
 | `src/components/onyx/` | The homepage from our Onyx design: a sunflower drafted in 3D on a 2D canvas, roots routed (A*) around the text to the three ways to give, a garden the wind carries off; Photo, Paper or Ink |
 | `server/` | The API (Bun, Hono, MongoDB): applications and checks, gasless claims, Bitcoin vaults and conversion, alerts, the review desk |
 | `keepers/` | Background jobs |

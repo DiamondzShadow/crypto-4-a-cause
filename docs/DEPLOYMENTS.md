@@ -75,6 +75,17 @@ Deploy tx `0xe4440efb204f945f0c2d21977fcd72eb21cae47b9c6e58e524a246a2ff94599e`, 
 Gasless claims are submitted by the keeper `0x03561A5F746EdEAc1f91c35F281Bb9A238661d5d` (funded with 0.0003 ETH,
 tx `0xd583263006c513f0e3578f741a1a40c1a817b81c834eae0ed4ae9f4ded210cff`). API env: `C4C_CHARITY_CLAIMS`.
 
+## Private gifts — Arbitrum One (2026-12-22)
+
+| Contract | Address |
+|---|---|
+| PrivateGifts | `0xF8FdE3050f22C501CA902F838fa6128B256903EC` |
+
+Deploy tx `0xf9fd383faa1aa53ea819439cd31425bfa3746bd478c6ee5b5d30346fd49d1713`, Sourcify exact match and Arbiscan verified.
+Gives into CharityClaims `0x1AC1890FBe14C3d923f77BFc58824Fa1593f0E1e` as the donor of record, so no donor wallet is linked to
+a gift paid from a shielded AnomaPay balance. Fallback charity (gifts unclaimed after 365 + 30 days, and stray USDC) =
+Arbitrum Safe `0x6052C6559eD5e5CbE74Ac0D42205Ad4A1CFBEd43` (2-of-2). No owner or admin role.
+
 ## Grant governance and endowment — Arbitrum One (2026-12-06)
 
 Moved off Polygon. Votes = locked C4C in C4CLock `0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8` (timestamp clock).
