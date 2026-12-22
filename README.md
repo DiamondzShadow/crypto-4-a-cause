@@ -5,7 +5,10 @@ USDC, C4C or Bitcoin to vetted charities, every gift waits under the charity's o
 and the platform never holds the money.
 
 Live at **[crypto4ac.com](https://crypto4ac.com)** · Papers: [whitepaper](docs/papers/whitepaper.md),
-[how it works](docs/papers/how-it-works.md)
+[how it works](docs/papers/how-it-works.md) · Article: [A gift should travel like a sealed letter](https://diamondz.one/journal/give-to-causes-you-can-check/)
+
+*Snapshot of the live code as of December 22, 2026. 174 contract tests (`forge test`) and 306 end-to-end API checks
+(`server/scripts/e2e.ts`). The contracts have not had an external audit.*
 
 ## How it works
 
@@ -16,9 +19,10 @@ Live at **[crypto4ac.com](https://crypto4ac.com)** · Papers: [whitepaper](docs/
      accepts the 2.5% platform fee in the same transaction (2% if it has 1,000,000 C4C locked). Claims are gasless:
      the charity signs an EIP-712 message and a keeper submits it. A gift unclaimed after a year can go back to the donor.
    - **C4C** goes straight to the charity's wallet, with no fee.
-   - **Bitcoin** either stays Bitcoin in the charity's own two-key vault (P2WSH: the charity's key and a platform
-     co-signer that signs only claims paying the fee; the charity alone after a year), or is converted on arrival by
-     BOB Gateway to USDC or cbBTC on Base and split 97.5% / 2.5% on-chain.
+   - **Bitcoin, two ways:** the charity chooses. Either it stays Bitcoin in the charity's own two-key vault (P2WSH:
+     the charity's key and a platform co-signer that signs only claims paying the fee; the charity alone after a
+     year), or it is converted on arrival by BOB Gateway to USDC or cbBTC on Base and split 97.5% / 2.5% on-chain.
+     A vault takes Bitcoin from any wallet, exchange or Cash App; a conversion is sent from the donor's own wallet.
 3. **C4C holders steer grants.** Locked C4C (`C4CLock`) is voting power over how a grant pool is shared among listed
    charities (`C4CGrantGovernor` → 2-day `Timelock` → `EpochDistributor`). The treasury Safe can't vote.
 
@@ -50,7 +54,8 @@ Full record, including Base, BOB and Robinhood Chain: [docs/DEPLOYMENTS.md](docs
 |---|---|
 | `contracts/` | Solidity (Foundry, OpenZeppelin 5): CharityClaims, C4CLock, governance, Founder Pass, endowment, Bitcoin donation router |
 | `ccip/` | Chainlink CCIP 2.0 setup for C4C across Arbitrum, Base, Robinhood Chain and BOB |
-| `src/` | The site: React, Vite, Tailwind, thirdweb in-app wallets |
+| `src/` | The site: React, Vite, Tailwind, thirdweb in-app wallets (email, Google or a passkey) |
+| `src/components/onyx/` | The homepage from our Onyx design: a sunflower drafted in 3D on a 2D canvas, roots routed (A*) around the text to the three ways to give, a garden the wind carries off; Photo, Paper or Ink |
 | `server/` | The API (Bun, Hono, MongoDB): applications and checks, gasless claims, Bitcoin vaults and conversion, alerts, the review desk |
 | `keepers/` | Background jobs |
 | `docs/` | Papers, legal drafts shown on the site, Bitcoin routes design, deployment record |

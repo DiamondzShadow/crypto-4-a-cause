@@ -9,8 +9,8 @@ import * as vc from "../../server/src/vaultCore";
 
 export const VAULT_FEE_BPS = vc.VAULT_FEE_BPS;
 export const VAULT_CSV_BLOCKS = vc.VAULT_CSV_BLOCKS;
-/** The smallest claim whose platform fee is itself a valid Bitcoin output. */
-export const MIN_CLAIM_SATS = Math.ceil((vc.DUST_SATS * 10_000) / vc.VAULT_FEE_BPS);
+/** Claims from this size pay the platform fee; smaller ones pay none (the fee would be below Bitcoin's 546-sat output minimum). */
+export const FEE_FROM_SATS = Math.ceil((vc.DUST_SATS * 10_000) / vc.VAULT_FEE_BPS);
 
 const normalize = (w: string) => w.trim().toLowerCase().split(/\s+/).join(" ");
 export const newWords = () => generateMnemonic(wordlist, 128);
@@ -58,20 +58,22 @@ export function buildClaim(words: string, s: VaultStatus, to: string, rate: numb
   if (!isBitcoinAddress(to)) throw new Error("Enter a Bitcoin address to receive the claim.");
   const inputs = inputsOf(s, (s.coins ?? []).filter((c) => c.confirmed));
   const total = inputs.reduce((a, i) => a + i.value, 0);
-  if (total < MIN_CLAIM_SATS) throw new Error(`Claims start at ${MIN_CLAIM_SATS.toLocaleString("en-US")} sats; there are ${total.toLocaleString("en-US")} confirmed.`);
-  const fee = vc.platformFee(total);
+  if (!inputs.length) throw new Error("There's no confirmed Bitcoin in your vault yet.");
+  const fee = vc.claimFee(total);
+  const withFee = (mine: number): vc.ClaimOutput[] =>
+    fee ? [{ address: to.trim(), amount: mine }, { address: s.treasury_address!, amount: fee }] : [{ address: to.trim(), amount: mine }];
   const sign = (outputs: vc.ClaimOutput[]) => {
     const tx = vc.vaultSpend(inputs, outputs);
     const sigs = inputs.map((i, idx) => vc.signDigest(account.deriveChild(0).deriveChild(i.index).privateKey!, vc.spendDigest(tx, idx, i)));
     return { tx, sigs };
   };
   // Size it with real signatures (the platform's slot is the same length), then set the network fee.
-  const draft = sign([{ address: to.trim(), amount: total - fee - 1_000 }, { address: s.treasury_address!, amount: fee }]);
+  const draft = sign(withFee(Math.max(total - fee - 1_000, vc.DUST_SATS)));
   const vsize = vc.finalize(draft.tx, inputs.map((i, idx) => vc.claimWitness(draft.sigs[idx]!, draft.sigs[idx]!, i.script))).vsize;
   const minerFee = Math.ceil((vsize + 2) * Math.max(1, rate));
   const amount = total - fee - minerFee;
   if (amount < vc.DUST_SATS) throw new Error("After fees there's too little to claim. Wait for more donations.");
-  const outputs = [{ address: to.trim(), amount }, { address: s.treasury_address!, amount: fee }];
+  const outputs = withFee(amount);
   const final = sign(outputs);
   return {
     body: { inputs: inputs.map((i) => ({ txid: i.txid, vout: i.vout })), outputs, sigs: final.sigs.map((x) => hex.encode(x)) },

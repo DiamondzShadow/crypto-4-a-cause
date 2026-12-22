@@ -41,6 +41,11 @@ export const vaultAddress = (script: Uint8Array) => btc.Address(NET).encode({ ty
 
 /** The platform's share of a claim, from the total being claimed. */
 export const platformFee = (totalSats: number) => Math.floor((totalSats * VAULT_FEE_BPS) / 10_000);
+/**
+ * The fee a claim must pay the treasury. Below 21,840 sats the 2.5% share is under 546 sats, which Bitcoin won't relay
+ * as its own output, so small claims pay no platform fee rather than being stuck.
+ */
+export const claimFee = (totalSats: number) => { const f = platformFee(totalSats); return f >= DUST_SATS ? f : 0; };
 
 export type ClaimInput = { txid: string; vout: number; value: number; script: Uint8Array };
 export type ClaimOutput = { address: string; amount: number };

@@ -13,7 +13,8 @@
 // (optional), UNIBLOCK_API_KEY or RPC_8453.
 import type { Db } from "mongodb";
 import { randomUUID } from "node:crypto";
-import { createPublicClient, createWalletClient, http, parseAbi, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, parseAbi, type Address, type Hex } from "viem";
+import { rpcTransport, rpcUrls } from "./rpc";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { observeVaultOrder } from "./btcVault";
@@ -70,19 +71,16 @@ const ROUTER_ABI = parseAbi([
 ]);
 const ERC20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);
 
-export function baseRpc() {
-  if (process.env.RPC_8453) return process.env.RPC_8453;
-  const key = process.env.UNIBLOCK_API_KEY;
-  return key ? `https://api.uniblock.dev/uni/v1/json-rpc?chainId=8453&apiKey=${encodeURIComponent(key)}` : "https://mainnet.base.org";
-}
+/** Base RPC through the RPC order (rpc.ts): Alchemy, then Uniblock, then the public endpoint. */
+export const baseRpc = () => rpcUrls(8453)[0];
 const router = () => (process.env.C4C_BTC_ROUTER ?? "").toLowerCase() as Address;
 export const btcEnabled = () => /^0x[0-9a-f]{40}$/.test(router());
-const pub = () => createPublicClient({ chain: base, transport: http(baseRpc()) });
+const pub = () => createPublicClient({ chain: base, transport: rpcTransport(8453) });
 function keeper() {
   const k = process.env.C4C_KEEPER_KEY;
   if (!k) throw new Error("C4C_KEEPER_KEY is not set");
   const account = privateKeyToAccount((k.startsWith("0x") ? k : `0x${k}`) as Hex);
-  return { account, wallet: createWalletClient({ account, chain: base, transport: http(baseRpc()) }) };
+  return { account, wallet: createWalletClient({ account, chain: base, transport: rpcTransport(8453) }) };
 }
 
 /** Mainnet Bitcoin address: bech32 (bc1q / bc1p) or legacy base58 (1 / 3). Checked again by Gateway. */

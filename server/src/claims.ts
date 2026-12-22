@@ -3,11 +3,12 @@
 // (C4C_KEEPER_KEY), so a new wallet made in the portal needs no ETH. The signature fixes the gifts, the destination
 // and a deadline, so the server can't send the money anywhere else. A charity with 1,000,000 C4C in a running
 // C4CLock lock pays 2% instead of 2.5%; the contract checks that itself at claim time.
-import { createPublicClient, createWalletClient, http, parseAbi, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, parseAbi, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum } from "viem/chains";
 import type { Db } from "mongodb";
-import { arbitrumRpc, charityClaims, syncGiftStates } from "./donations";
+import { charityClaims, syncGiftStates } from "./donations";
+import { rpcTransport } from "./rpc";
 import { alertCharity } from "./alerts";
 
 export const C4C_LOCK: Address = "0x0f9f1929f3eF18DCD1Fc5d6682A725CcD083c9b8";
@@ -23,7 +24,7 @@ const ABI = parseAbi([
 ]);
 const LOCK_ABI = parseAbi(["function lockOf(address holder) view returns (uint128 amount, uint48 end, uint256 passId)"]);
 
-const pub = () => createPublicClient({ chain: arbitrum, transport: http(arbitrumRpc()) });
+const pub = () => createPublicClient({ chain: arbitrum, transport: rpcTransport(42161) });
 const contract = () => charityClaims() as Address;
 
 /** The charity's fee terms and lock, for its dashboard. */
@@ -68,7 +69,7 @@ export async function submitSignedClaim(charity: string, ids: bigint[], to: stri
     account, address: contract(), abi: ABI, functionName: "claimWithSig",
     args: [charity as Address, ids, to as Address, deadline, signature],
   });
-  const wallet = createWalletClient({ account, chain: arbitrum, transport: http(arbitrumRpc()) });
+  const wallet = createWalletClient({ account, chain: arbitrum, transport: rpcTransport(42161) });
   const hash = await wallet.writeContract(request);
   const receipt = await c.waitForTransactionReceipt({ hash, timeout: 60_000 });
   if (receipt.status !== "success") throw new Error("The claim transaction failed");

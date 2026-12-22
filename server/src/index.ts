@@ -8,7 +8,8 @@
 import { MongoClient } from "mongodb";
 import { createApp, ensureIndexes } from "./app";
 import { sweep } from "./donations";
-import { btcPaidTo, relayLeftovers, sweepBtc, syncApprovedCharities } from "./btc";
+import { btcPaidTo, relayLeftovers, setCharityOnBase, sweepBtc, syncApprovedCharities } from "./btc";
+import { churchRenewals } from "./charityRoutes";
 import { alertNewDonations, sendPendingAlertEmails } from "./alerts";
 import { scanClaimFees } from "./claimFees";
 import { vaultLateGifts, vaultReminders } from "./btcVault";
@@ -32,6 +33,7 @@ const app = createApp({
     return r.ok ? ((await r.json()) as { verified: boolean }) : null;
   },
   verifyApi: process.env.C4C_VERIFY_SECRET ? verifyApi(verifyBase, process.env.C4C_VERIFY_SECRET) : undefined,
+  churchRoute: process.env.C4C_CHURCH_ROUTE === "1",
 });
 if (!process.env.C4C_VERIFY_SECRET) console.error("C4C_VERIFY_SECRET is not set: wallet proofs and KYB are off");
 
@@ -83,6 +85,7 @@ setInterval(() => {
   void usdcClaimReminders(db).catch((e) => console.error("usdcClaimReminders:", e?.message ?? e));
   void relayLeftovers(db).catch((e) => console.error("relayLeftovers:", e?.message ?? e));
   void vaultLateGifts(db, "", btcPaidTo).catch((e) => console.error("vaultLateGifts:", e?.message ?? e));
+  void churchRenewals(db, "", Date.now(), (w) => setCharityOnBase(w, false)).catch((e) => console.error("churchRenewals:", e?.message ?? e));
 }, 3_600_000);
 void syncApprovedCharities(db).then((n) => n && console.log(`verified ${n} charities on Base`)).catch((e) => console.error("syncApprovedCharities:", e?.message ?? e));
 

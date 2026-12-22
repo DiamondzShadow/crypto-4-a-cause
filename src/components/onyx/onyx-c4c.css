@@ -1,0 +1,50 @@
+/* From the Onyx Office design file C4C-Site.dc.html, scoped to the page (the file's own body/a rules are page-wide). */
+.ox-root a { color: inherit; }
+.ox-root a:hover { opacity: .7; }
+.ox-root .rp { transition: opacity .3s; }
+.ox-root .rp:hover, .ox-root .rp:focus-visible { opacity: .7 !important; }
+.c4c-glow { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); }
+.c4c-glow.on { animation: c4cglow 1.4s ease-in-out .15s 2; }
+@keyframes c4cglow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 13px currentColor); }
+}
+@media (prefers-reduced-motion: reduce) { .c4c-glow.on { animation: none; } }
+
+/* The page style switch at the foot of the hero, beside the replay mark. */
+.ox-themes button { margin: 0; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; opacity: .5; transition: opacity .3s; }
+.ox-themes button:hover, .ox-themes button:focus-visible { opacity: .85; }
+.ox-themes button[aria-pressed="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+
+/* Laptop widths: the design is drawn at 1440; below that the links tighten so each side stays on one line, and under
+   1180px the wordmark takes the top row with the links centered beneath it. */
+@media (min-width: 1181px) and (max-width: 1320px) {
+  .ox-side { gap: 26px !important; min-width: 0 !important; }
+  .ox-side a { font-size: 11px !important; letter-spacing: .16em !important; }
+  .ox-logo { font-size: 34px !important; }
+}
+@media (max-width: 1180px) {
+  .ox-nav { justify-content: center !important; row-gap: 16px !important; column-gap: 30px !important; padding: 20px 0 !important; }
+  .ox-logo { order: -1; flex: 1 1 100%; justify-content: center; font-size: 34px !important; }
+  .ox-side { flex: 0 1 auto !important; min-width: 0 !important; justify-content: center !important; gap: 30px !important; }
+  .ox-side a { font-size: 11px !important; letter-spacing: .16em !important; }
+}
+
+/* Phones and narrow tablets: the design file is drawn for desktop. Same pieces, stacked; the flower stands under the
+   headline instead of beside it. */
+@media (max-width: 860px) {
+  .ox-logo { font-size: 32px !important; }
+  .ox-side { flex: 1 1 100% !important; gap: 22px !important; }
+  .ox-hero { justify-content: flex-start !important; min-height: 0 !important; padding: 40px 6% calc(72vw * 1.25 + 64px) !important; }
+  .ox-hero h1 { font-size: clamp(46px, 13vw, 64px) !important; }
+  .ox-anchor { top: auto !important; bottom: 48px !important; right: 6% !important; width: 72vw !important; }
+  .ox-essay { grid-template-columns: minmax(0, 1fr) !important; row-gap: 56px; padding: 80px 0 96px !important; }
+  .ox-essay > * { grid-column: auto !important; padding-top: 0 !important; }
+  .ox-essay figure { max-width: 420px; }
+  .ox-ways-pad { padding: 80px 0 96px !important; }
+  .ox-ways { margin-top: 56px !important; grid-template-columns: minmax(0, 1fr) !important; row-gap: 72px; }
+  .ox-ways > * { padding-top: 0 !important; }
+  .ox-charities { grid-template-columns: minmax(0, 1fr) !important; }
+  .ox-charities img { min-height: 420px !important; }
+  .ox-garden { padding: 72px 6% 96px !important; }
+}

@@ -10,6 +10,8 @@ import { arbitrumChain, thirdwebConfigured } from "@/lib/c4c";
 import { ownershipMessage } from "@/lib/verify";
 import WalletButton from "@/components/site/WalletButton";
 import SumsubKyb from "@/components/SumsubKyb";
+import ChurchStatement from "@/components/ChurchStatement";
+import type { RouteDetails } from "@/lib/api";
 
 const nonce = () => crypto.randomUUID();
 
@@ -33,7 +35,7 @@ export const CheckRows = ({ checks }: { checks: CharityCheck[] }) => (
 );
 
 /** The charity's own checklist, with the actions it can take. */
-const CharityChecks = ({ application }: { application: { id: string; status: string; wallet_address?: string | null } }) => {
+const CharityChecks = ({ application }: { application: { id: string; status: string; wallet_address?: string | null; organization_name?: string } & RouteDetails }) => {
   const qc = useQueryClient();
   const account = useActiveAccount();
   const [busy, setBusy] = useState<"" | "proof">("");
@@ -87,6 +89,11 @@ const CharityChecks = ({ application }: { application: { id: string; status: str
             </button>
           )}
         </div>
+      )}
+
+      {checks.some((c) => c.key === "church_statement") && (
+        <ChurchStatement applicationId={application.id} org={application.organization_name ?? "your church"}
+          signed={application.church?.statement} ok={!!checks.find((c) => c.key === "church_statement")?.ok} />
       )}
 
       {checks.some((c) => c.key === "kyb" && !c.ok && !/waiting|rejected/i.test(c.detail ?? "")) && (

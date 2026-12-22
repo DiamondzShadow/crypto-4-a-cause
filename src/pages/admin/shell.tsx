@@ -73,5 +73,5 @@ export const useAdminApps = (enabled = true) => {
 export const money = (n: number) => `$${n.toLocaleString("en-US", n >= 1000 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const day = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 export const ageDays = (d: string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000));
-export const CATEGORY: Record<string, string> = { education: "Education", health: "Health", environment: "Environment", humanitarian: "Humanitarian", animals: "Animals", arts_culture: "Arts & Culture", community: "Community", other: "Other" };
+export const CATEGORY: Record<string, string> = { education: "Education", health: "Health", environment: "Environment", humanitarian: "Humanitarian", animals: "Animals", arts_culture: "Arts & Culture", community: "Community", religious: "Religious", other: "Other" };
 export { caps };

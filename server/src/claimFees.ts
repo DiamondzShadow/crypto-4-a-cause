@@ -1,10 +1,11 @@
 // Records what each USDC claim actually paid. CharityClaims emits Claimed(id, charity, to, toCharity, fee) for every
 // gift claimed, whether we relayed the claim or the charity sent it from its own wallet. This walks those events
-// forward from the contract's deploy block in chunks (Alchemy's free tier allows only 10-block log queries, so logs
-// come from Uniblock, else the public Arbitrum RPC) and writes the fee onto the gift. The review desk totals it.
+// forward from the contract's deploy block in chunks through the RPC order (Alchemy, Uniblock, public; Alchemy's free
+// tier refuses wide log queries, so those fall through) and writes the fee onto the gift. The review desk totals it.
 import type { Db } from "mongodb";
 import { keccak256, toHex } from "viem";
 import { charityClaims } from "./donations";
+import { rpcCall } from "./rpc";
 
 export const CLAIMED_TOPIC = keccak256(toHex("Claimed(uint256,address,address,uint256,uint256)"));
 /** Block of the CharityClaims deploy tx 0xe4440efb…599e on Arbitrum One. */
@@ -13,16 +14,9 @@ const CHUNK = 50_000; // Uniblock refuses ranges over 100k blocks
 const MAX_CHUNKS = 20; // per run; the next run carries on from the cursor
 const CONFIRMATIONS = 20;
 
-const logsRpc = () => process.env.RPC_LOGS_42161
-  ?? (process.env.UNIBLOCK_API_KEY ? `https://api.uniblock.dev/uni/v1/json-rpc?chainId=42161&apiKey=${encodeURIComponent(process.env.UNIBLOCK_API_KEY)}` : "https://arb1.arbitrum.io/rpc");
-
-async function call<T>(method: string, params: unknown[], url = logsRpc()): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`${method} HTTP ${res.status}`);
-  const j: any = await res.json();
-  if (j.error) throw new Error(`${method}: ${j.error.message}`);
-  return j.result as T;
-}
+/** Calls go through the RPC order (rpc.ts): Alchemy first; its free tier refuses wide log queries, so those fall
+ * through to Uniblock, then the public endpoint. */
+const call = <T,>(method: string, params: unknown[]) => rpcCall<T>(42161, method, params);
 
 export type ClaimLog = { gift_id: string; charity: string; to: string; to_charity_raw: bigint; fee_raw: bigint; tx_hash: string; block: number };
 

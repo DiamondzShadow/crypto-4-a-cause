@@ -3,7 +3,8 @@
 //   set -a; . ~/.c4c-api.env; set +a; bun scripts/e2e.ts
 import { MongoClient } from "mongodb";
 import { createApp, ensureIndexes } from "../src/app";
-import { ASSETS, evaluate, matchReceipt, polygonRpc, receiptPays } from "../src/donations";
+import { ASSETS, evaluate, matchReceipt, receiptPays } from "../src/donations";
+import { rpcCall } from "../src/rpc";
 import { createRelayOrder, refreshBtcOrder, relayLeftovers, relayStep, sweepBtc } from "../src/btc";
 import { HDKey } from "@scure/bip32";
 import * as bitcoin from "@scure/btc-signer";
@@ -28,6 +29,7 @@ const checked: string[] = [];
 process.env.C4C_BTC_ROUTER = "0x1bf41edfc07a9e73ed61bda50086c664003297d1";
 const baseVerified: [string, boolean][] = [];
 const btcCalls: any[] = [];
+const ALCHEMY_KEY = process.env.ALCHEMY_API_KEY; // kept for the live Polygon check (RPC order: Alchemy, Uniblock, public)
 delete process.env.ALCHEMY_API_KEY; // stand-ins below play the Bitcoin network
 // A throwaway relay key (never the real one): addresses derived from it are only ever used against stand-ins.
 process.env.C4C_BTC_RELAY_XPRV = HDKey.fromMasterSeed(new Uint8Array(32).fill(7)).privateExtendedKey;
@@ -45,6 +47,8 @@ const walletProofs: any[] = [];
 const kybCompany = new Map<string, string>();
 const IRS: Record<string, any> = {
   "530196605": { ein: "530196605", name: "Clean Water Test", city: "Austin", state: "TX", country: "United States", codes: "PC" },
+  "222222222": { ein: "222222222", name: "Example Conference of Churches", city: "Dallas", state: "TX", country: "United States", codes: "PC" },
+  "333333333": { ein: "333333333", name: "Example Community Fund", city: "Austin", state: "TX", country: "United States", codes: "PC" },
 };
 const app = createApp({
   db, prefix: P, origins: [ORIGIN], secureCookie: false, adminEmails: ["Boss@Example.org"],
@@ -74,6 +78,7 @@ const app = createApp({
       : { application_id: id, wallet_verified: false, kyb_status: "none", verified: false },
   },
   irsLookup: (ein) => IRS[ein] ?? null,
+  churchRoute: true,
 
   claimTerms: async () => ({ fee_bps: 250, discount_fee_bps: 200, discount_min_locked: "1000000000000000000000000", has_discount: false, nonce: "0", locked: "0", lock_end: 0 }),
   submitClaim: async (charity, ids, to, deadline, signature) => { claimCalls.push({ charity, ids: ids.map(String), to, deadline: String(deadline), signature }); return { tx_hash: "0x" + "c1".repeat(32), to_charity_raw: "4875000", fee_raw: "125000" }; },
@@ -138,6 +143,36 @@ try {
   check("but not swap the payout wallet", (await charity("PATCH", `/applications/${appId}`, { ...form, wallet_address: "0x2222222222222222222222222222222222222222" })).status === 400);
   check("the public directory is still empty", (await stranger("GET", "/charities")).body.length === 0);
 
+  console.log("sign in with a wallet");
+  {
+    const w = privateKeyToAccount(generatePrivateKey());
+    const walletUser = browser();
+    const ask = async (who: any, address: string) => (await who("POST", "/auth/wallet/message", { address })).body;
+    const m1 = await ask(walletUser, w.address);
+    check("the server issues a one-time message to sign", typeof m1.message === "string" && m1.message.includes(w.address) && typeof m1.nonce === "string");
+    const bad = await walletUser("POST", "/auth/wallet", { address: w.address, nonce: m1.nonce, signature: await privateKeyToAccount(generatePrivateKey()).signMessage({ message: m1.message }) });
+    check("a signature from another wallet is refused", bad.status === 401, bad.body);
+    const m2 = await ask(walletUser, w.address);
+    const ok = await walletUser("POST", "/auth/wallet", { address: w.address, nonce: m2.nonce, signature: await w.signMessage({ message: m2.message }) });
+    check("signing it creates a wallet account and signs in", ok.status === 200 && ok.body.user.wallets[0] === w.address.toLowerCase() && ok.body.user.email === null, ok.body);
+    check("a new account has no home yet", ok.body.user.home === null);
+    check("the session works", (await walletUser("GET", "/auth/me")).body.user?.id === ok.body.user.id);
+    const replay = await browser()("POST", "/auth/wallet", { address: w.address, nonce: m2.nonce, signature: await w.signMessage({ message: m2.message }) });
+    check("a used message can't be replayed", replay.status === 400, replay.body);
+    // Linking a wallet to an email account: from then on the wallet signs in to that account.
+    const lw = privateKeyToAccount(generatePrivateKey());
+    const m3 = await ask(charity, lw.address);
+    const linked = await charity("POST", "/auth/wallet", { address: lw.address, nonce: m3.nonce, signature: await lw.signMessage({ message: m3.message }), link: true });
+    check("a signed-in account can link a wallet", linked.status === 200 && linked.body.user.wallets.includes(lw.address.toLowerCase()), linked.body);
+    const viaWallet = browser();
+    const m4 = await ask(viaWallet, lw.address);
+    const back = await viaWallet("POST", "/auth/wallet", { address: lw.address, nonce: m4.nonce, signature: await lw.signMessage({ message: m4.message }) });
+    check("and that wallet then signs in to the same account", back.body.user?.id === linked.body.user.id && back.body.user.email === linked.body.user.email, back.body);
+    const m5 = await ask(donor, w.address);
+    const steal = await donor("POST", "/auth/wallet", { address: w.address, nonce: m5.nonce, signature: await w.signMessage({ message: m5.message }), link: true });
+    check("a wallet that signs in to one account can't be linked to another", steal.status === 409, steal.body);
+  }
+
   console.log("admin review");
   check("non-admins can't list applications", (await donor("GET", "/admin/applications")).status === 403);
   const root = await db.collection<any>(P + "users").findOne({ email: "root@example.org" });
@@ -145,6 +180,8 @@ try {
   check("the admin sees every application", (await admin("GET", "/admin/applications")).body.length === 1);
   check("the admin can read it", (await admin("GET", `/applications/${appId}`)).status === 200);
   check("and open its file", (await admin("GET", `/admin/applications/${appId}`)).body.id === appId);
+  check("the admin's account link goes to the review desk", (await admin("GET", "/auth/me")).body.user.home === "/admin");
+  check("the charity's goes to its dashboard", (await charity("GET", "/auth/me")).body.user.home === "/dashboard");
   check("an admin can read a charity's checks to see what it sees", (await admin("GET", `/applications/${appId}/checks`)).status === 200);
   check("another charity or donor still can't", (await donor("GET", `/applications/${appId}/checks`)).status === 404);
   check("an admin can read its alerts", Array.isArray((await admin("GET", `/admin/applications/${appId}/alerts`)).body.alerts));
@@ -426,6 +463,18 @@ try {
   check("and the donor's total", (await donor("GET", "/donor/profile")).body.total_donated === 2.5);
   const stats = (await stranger("GET", "/stats")).body;
   check("and the homepage stats", stats.charities === 1 && stats.donations_confirmed === 1 && stats.granted_usd === 2.5, stats);
+  {
+    // Our own "(internal test)" listings stay out of the public directory and figures, but a link can still ask for one.
+    const real: any = await db.collection(P + "charity_applications").findOne({ _id: appId } as any);
+    await db.collection(P + "charity_applications").insertOne({ ...real, _id: "e2e-test-listing", organization_name: "Water Test (internal test)" });
+    await db.collection(P + "donations").insertOne({ _id: "e2e-test-gift", charity_application_id: "e2e-test-listing", charity_wallet: WALLET, status: "confirmed", amount: 7, amount_raw: "7000000", tx_hash: "0x" + "7e".repeat(32), token_address: ASSETS.USDC_ARB.address, created_at: new Date() } as any);
+    check("a test listing isn't in the public directory", !(await stranger("GET", "/charities")).body.some((x: any) => x.id === "e2e-test-listing"));
+    check("but a link that names it can still find it", (await stranger("GET", "/charities?include=tests")).body.some((x: any) => x.id === "e2e-test-listing"));
+    const st = (await stranger("GET", "/stats")).body;
+    check("and neither it nor its gifts count in the homepage stats", st.charities === 1 && st.donations_confirmed === 1 && st.granted_usd === 2.5, st);
+    await db.collection(P + "donations").deleteOne({ _id: "e2e-test-gift" } as any);
+    await db.collection(P + "charity_applications").deleteOne({ _id: "e2e-test-listing" } as any);
+  }
 
 
   console.log("charity bitcoin vaults and alerts");
@@ -591,6 +640,84 @@ try {
     }
     check("the charity is alerted that its claim went out", (await charity("GET", "/alerts")).body.alerts.some((a: any) => a.kind === "vault_claim_sent" && a.body.includes(ok.body.txid)));
 
+    // A vault holding only a small gift (the 0.0001 BTC minimum): the 2.5% fee would be under 546 sats, so it pays none.
+    {
+      const small = { txid: "c3".repeat(32), vout: 0, value: 10_000, script: script1 };
+      vaultNet.set(vo.body.deposit_address, [{ txid: small.txid, vout: 0, value: 10_000, confirmed: true, height: 929_100 }]);
+      const sst = (await charity("GET", `/applications/${appId}/btc-vault`)).body;
+      check("a 10,000-sat vault shows no platform fee", sst.claimable_sats === 10_000 && sst.platform_fee_sats === 0 && vc.claimFee(21_839) === 0 && vc.claimFee(21_840) === 546, sst);
+      const smallFor = (outputs: { address: string; amount: number }[]) => {
+        const tx = vc.vaultSpend([small], outputs);
+        return { inputs: [{ txid: small.txid, vout: 0 }], outputs, sigs: [hex.encode(vc.signDigest(acct.deriveChild(0).deriveChild(1).privateKey!, vc.spendDigest(tx, 0, small)))] };
+      };
+      const before = vaultSent.length;
+      const sm = await charity("POST", `/applications/${appId}/btc-vault/claim`, smallFor([{ address: dest, amount: 9_500 }]));
+      check("and can be claimed whole to the charity, less only the network fee", sm.status === 200 && vaultSent.length === before + 1 && sm.body.platform_fee_sats === 0 && sm.body.miner_fee_sats === 500, sm.body);
+      const t = bitcoin.Transaction.fromRaw(hex.decode(vaultSent[vaultSent.length - 1]!), { allowUnknownInputs: true });
+      check("its transaction has one output, to the charity", t.outputsLength === 1 && Number(t.getOutput(0).amount) === 9_500);
+      vaultNet.set(vo.body.deposit_address, [{ txid: "a1".repeat(32), vout: 0, value: 61_000, confirmed: true, height: 929_000 }]);
+    }
+
+    // Locked keys (passkey-locked copies the server can't open), backup people and their claims.
+    {
+      const k = (id: string) => ({ id, label: "MacBook Air", salt: "s".repeat(43), iv: "i".repeat(16), ct: "c".repeat(60) });
+      const vk = `/applications/${appId}/btc-vault/keys`;
+      check("a vault starts with no locked keys", (await charity("GET", vk)).body.owner === true && (await charity("GET", vk)).body.mine.length === 0);
+      check("a malformed locked key is refused", (await charity("POST", vk, { ...k("k".repeat(30)), iv: "short" })).status === 400);
+      check("the key holder saves a locked key", (await charity("POST", vk, k("k".repeat(30)))).status === 200);
+      check("the same passkey isn't saved twice", (await charity("POST", vk, k("k".repeat(30)))).status === 409);
+      check("and gets it back, locked", (await charity("GET", vk)).body.mine[0]?.ct === "c".repeat(60));
+      check("nobody else can read a vault's keys", [401, 404].includes((await stranger("GET", vk)).status) && (await donor("GET", vk)).status === 404);
+      check("re-saving the same vault key keeps the locked keys", (await charity("PUT", `/applications/${appId}/btc-vault`, { xpub: acct.publicExtendedKey, fingerprint: vc.fingerprintHex(root) })).status === 200 && (await charity("GET", vk)).body.mine.length === 1);
+
+      const inv = `/applications/${appId}/btc-vault/invites`;
+      check("only the key holder can invite a backup person", (await donor("POST", inv, { name: "Dan", iv: "i".repeat(16), ct: "x".repeat(60) })).status === 403);
+      check("an invite needs a name", (await charity("POST", inv, { iv: "i".repeat(16), ct: "x".repeat(60) })).status === 400);
+      const made = await charity("POST", inv, { name: "Dan the treasurer", email: "dan@example.org", iv: "i".repeat(16), ct: "x".repeat(60) });
+      check("the key holder invites a backup person", made.status === 200 && typeof made.body.id === "string" && made.body.id.length >= 32, made.body);
+      const iid = made.body.id;
+      check("the key holder can't open their own invite", (await charity("GET", `/vault-invites/${iid}`)).status === 400);
+      const seen = await donor("GET", `/vault-invites/${iid}`);
+      check("the invitee reads the locked invite and the vault's public key", seen.status === 200 && seen.body.ct === "x".repeat(60) && seen.body.xpub === acct.publicExtendedKey && seen.body.organization_name, seen.body);
+      check("accepting needs the invitee's own locked key", (await donor("POST", `/vault-invites/${iid}/accept`, {})).status === 400);
+      const acc = await donor("POST", `/vault-invites/${iid}/accept`, { key: k("d".repeat(30)) });
+      check("the invitee accepts and waits for confirmation", acc.status === 200 && acc.body.status === "pending", acc.body);
+      check("an invite works once", (await admin("POST", `/vault-invites/${iid}/accept`, { key: k("e".repeat(30)) })).status === 404);
+      check("the key holder is alerted to confirm", (await charity("GET", "/alerts")).body.alerts.some((a: any) => a.kind === "vault_member_joined"));
+      check("a pending backup person can't see or claim the vault", (await donor("GET", `/applications/${appId}/btc-vault`)).status === 404
+        && (await donor("POST", `/applications/${appId}/btc-vault/claim`, {})).status === 404);
+      check("their vault shows as pending", (await donor("GET", "/my-vaults")).body.vaults[0]?.status === "pending");
+      const ks = (await charity("GET", vk)).body;
+      check("the key holder sees the backup person and both keys", ks.members?.length === 1 && ks.members[0].status === "pending" && ks.all?.length === 2 && ks.invites?.length === 0, ks);
+      check("and which account actually accepted (here it matches the invited email)", ks.members[0].account?.email === "dan@example.org" && ks.members[0].email_matches === true, ks.members[0]);
+      const did = ks.members[0].user_id;
+      check("only the key holder confirms", (await donor("POST", `/applications/${appId}/btc-vault/members/${did}/confirm`, {})).status === 404);
+      check("the key holder confirms them", (await charity("POST", `/applications/${appId}/btc-vault/members/${did}/confirm`, {})).status === 200);
+      check("a confirmed backup person sees the vault", (await donor("GET", `/applications/${appId}/btc-vault`)).body.claimable_sats === 61_000);
+      const dk = (await donor("GET", vk)).body;
+      check("and only their own locked key", dk.owner === false && dk.mine.length === 1 && dk.mine[0].id === "d".repeat(30) && dk.members === undefined && dk.all === undefined, dk);
+      check("they can't remove the key holder's key", (await donor("DELETE", `${vk}/${"k".repeat(30)}`)).status === 404);
+      {
+        const small = { txid: "c4".repeat(32), vout: 0, value: 10_000, script: script1 };
+        vaultNet.set(vo.body.deposit_address, [{ txid: small.txid, vout: 0, value: 10_000, confirmed: true, height: 929_200 }]);
+        const tx = vc.vaultSpend([small], [{ address: dest, amount: 9_500 }]);
+        const body = { inputs: [{ txid: small.txid, vout: 0 }], outputs: [{ address: dest, amount: 9_500 }], sigs: [hex.encode(vc.signDigest(acct.deriveChild(0).deriveChild(1).privateKey!, vc.spendDigest(tx, 0, small)))] };
+        const before = vaultSent.length;
+        const r = await donor("POST", `/applications/${appId}/btc-vault/claim`, body);
+        check("a confirmed backup person can claim (with the platform's co-signature)", r.status === 200 && vaultSent.length === before + 1, r.body);
+        vaultNet.set(vo.body.deposit_address, [{ txid: "a1".repeat(32), vout: 0, value: 61_000, confirmed: true, height: 929_000 }]);
+      }
+      const made2 = await charity("POST", inv, { name: "Second", iv: "i".repeat(16), ct: "x".repeat(60) });
+      check("open invites are listed and can be cancelled", (await charity("GET", vk)).body.invites.length === 1 && (await charity("DELETE", `${inv}/${made2.body.id}`)).status === 200 && (await donor("GET", `/vault-invites/${made2.body.id}`)).status === 404);
+      check("the key holder removes the backup person, and their keys go too", (await charity("DELETE", `/applications/${appId}/btc-vault/members/${did}`)).status === 200
+        && (await donor("GET", `/applications/${appId}/btc-vault`)).status === 404 && (await charity("GET", vk)).body.all.length === 1);
+      check("the key holder removes a locked key", (await charity("DELETE", `${vk}/${"k".repeat(30)}`)).status === 200 && (await charity("GET", vk)).body.mine.length === 0);
+      check("setup can send the key's Face ID copy with it, saved in the same step", (await charity("PUT", `/applications/${appId}/btc-vault`, { xpub: acct.publicExtendedKey, fingerprint: vc.fingerprintHex(root), key: k("p".repeat(30)) })).status === 200
+        && (await charity("GET", vk)).body.mine.some((x: any) => x.id === "p".repeat(30)));
+      check("a malformed copy sent with setup is refused", (await charity("PUT", `/applications/${appId}/btc-vault`, { xpub: acct.publicExtendedKey, fingerprint: vc.fingerprintHex(root), key: { id: "x" } })).status === 400);
+      await charity("DELETE", `${vk}/${"p".repeat(30)}`);
+    }
+
     // The charity's own way out after a year, without the platform: structure of the spend its key signs.
     {
       const rec = vc.vaultSpend([coin], [{ address: dest, amount: 60_000 }], true);
@@ -623,16 +750,24 @@ try {
   check("signing out ends the session", (await donor("GET", "/auth/me")).body.user === null);
 
   console.log("donation checker against Polygon");
-  const call = async (method: string, params: unknown[]) => ((await (await fetch(polygonRpc(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json()) as any).result;
-  const head = parseInt(await call("eth_blockNumber", []), 16);
-  const logs = await call("eth_getLogs", [{ address: ASSETS.USDC.address, fromBlock: "0x" + (head - 60).toString(16), toBlock: "0x" + (head - 30).toString(16), topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"] }]);
-  const log = logs.find((l: any) => BigInt(l.data) > 0n);
-  check("found a real USDC transfer to test with", !!log, logs?.length);
-  const real = { tx_hash: log.transactionHash, token_address: ASSETS.USDC.address, from_address: "0x" + log.topics[1].slice(-40), charity_wallet: "0x" + log.topics[2].slice(-40), amount_raw: BigInt(log.data).toString() };
-  check("a matching transfer is confirmed", (await evaluate(real)).outcome === "confirmed");
-  check("a different amount is failed", (await evaluate({ ...real, amount_raw: (BigInt(real.amount_raw) + 1n).toString() })).outcome === "failed");
-  check("a different sender is failed", (await evaluate({ ...real, from_address: WALLET })).outcome === "failed");
-  check("an unknown transaction stays pending", (await evaluate({ ...real, tx_hash: "0x" + "00".repeat(32) })).outcome === "pending");
+  // Live network: when the Polygon RPC is rate-limited or refuses log queries, skip (and say so) rather than abort the run.
+  if (ALCHEMY_KEY) process.env.ALCHEMY_API_KEY = ALCHEMY_KEY; // this section only: Alchemy first, as in production
+  try {
+    const call = (method: string, params: unknown[]) => rpcCall<any>(137, method, params); // Alchemy, then Uniblock, then public
+    const head = parseInt(await call("eth_blockNumber", []), 16);
+    const logs = await call("eth_getLogs", [{ address: ASSETS.USDC.address, fromBlock: "0x" + (head - 39).toString(16), toBlock: "0x" + (head - 30).toString(16), topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"] }]);
+    const log = logs.find((l: any) => BigInt(l.data) > 0n);
+    check("found a real USDC transfer to test with", !!log, logs?.length);
+    const real = { tx_hash: log.transactionHash, token_address: ASSETS.USDC.address, from_address: "0x" + log.topics[1].slice(-40), charity_wallet: "0x" + log.topics[2].slice(-40), amount_raw: BigInt(log.data).toString() };
+    check("a matching transfer is confirmed", (await evaluate(real)).outcome === "confirmed");
+    check("a different amount is failed", (await evaluate({ ...real, amount_raw: (BigInt(real.amount_raw) + 1n).toString() })).outcome === "failed");
+    check("a different sender is failed", (await evaluate({ ...real, from_address: WALLET })).outcome === "failed");
+    check("an unknown transaction stays pending", (await evaluate({ ...real, tx_hash: "0x" + "00".repeat(32) })).outcome === "pending");
+  } catch (e: any) {
+    console.log(`  skip  Polygon RPC unavailable for the live check: ${String(e?.message ?? e).slice(0, 120)}`);
+  } finally {
+    delete process.env.ALCHEMY_API_KEY;
+  }
 
   console.log("donations through the fee router");
   const ROUTER = "0x0c7401acdde45f81060c6b9e5bf8b0db21dae15d";
@@ -735,6 +870,98 @@ try {
     process.env.C4C_KEEPER_KEY = "";
     delete process.env.C4C_CHARITY_CLAIMS;
     await db.collection(P + "charity_applications").updateOne({ _id: app2 }, { $set: { status: "rejected" } });
+  }
+
+  console.log("approval routes: group exemption, fiscal sponsor, church");
+  {
+    const { routeFields, churchRenewals } = await import("../src/charityRoutes");
+    check("the church route stays shut unless the server opens it", "error" in routeFields({ route: "church", church: { kind: "church", worship_address: "1 Elm St", service_schedule: "Sat 10am" } }, { churchRoute: false }));
+    check("an unknown route is refused", "error" in routeFields({ route: "made_up" }, { churchRoute: true }));
+    const rep3 = browser();
+    await rep3("POST", "/auth/signup", { email: "rev@stmark.example", password: "secret10", contact_name: "Rev" });
+    const base = { ...form, website: "stmark.example", contact_email: "rev@stmark.example" };
+    const ck = async (id: string) => (await rep3("GET", `/applications/${id}/checks`)).body.checks as any[];
+    const by = (cs: any[], k: string) => cs.find((x) => x.key === k);
+
+    // Group exemption: the denomination must be IRS-listed, and a reviewer confirms the congregation is in its group.
+    check("a group exemption needs its 4-digit GEN", (await rep3("POST", "/applications", { ...base, organization_name: "St Mark Chapel", route: "group_exemption", group_exemption: { gen: "12", central_ein: "222222222", central_name: "Example Conference" } })).status === 400);
+    const g = (await rep3("POST", "/applications", { ...base, organization_name: "St Mark Chapel", category: "religious", tax_id: "44-4444444", route: "group_exemption", group_exemption: { gen: "1234", central_ein: "22-2222222", central_name: "Example Conference of Churches" } })).body.id;
+    let cs = await ck(g);
+    check("the denomination's IRS listing replaces the chapel's own", by(cs, "central_irs").ok && !by(cs, "irs") && !by(cs, "group_inclusion").ok, cs);
+    verified.add(g); kybCompany.set(g, "St Mark Chapel");
+    const gBlocked = await admin("POST", `/admin/applications/${g}/status`, { status: "approved" });
+    check("approval waits for the inclusion check", gBlocked.status === 409 && gBlocked.body.blockers.review.some((x: any) => x.key === "group_inclusion"), gBlocked.body);
+    check("only admins record route reviews", (await rep3("POST", `/admin/applications/${g}/route-review`, { kind: "group_inclusion", confirmed: true, note: "x".repeat(30) })).status === 403);
+    check("a review for another route is refused", (await admin("POST", `/admin/applications/${g}/route-review`, { kind: "sponsor_agreement", confirmed: true, note: "x".repeat(30) })).status === 400);
+    check("the reviewer says what they checked", (await admin("POST", `/admin/applications/${g}/route-review`, { kind: "group_inclusion", confirmed: true, note: "short" })).status === 400);
+    check("the inclusion is recorded", (await admin("POST", `/admin/applications/${g}/route-review`, { kind: "group_inclusion", confirmed: true, note: "Conference directory 2026, page 14, lists St Mark Chapel." })).status === 200);
+    const g2 = (await rep3("POST", "/applications", { ...base, organization_name: "St Luke Chapel", tax_id: "77-7777777", route: "group_exemption", group_exemption: { gen: "1234", central_ein: "222222222", central_name: "Example Conference of Churches" } })).body.id;
+    await admin("POST", `/admin/applications/${g2}/route-review`, { kind: "group_inclusion", confirmed: true, note: "Conference directory 2026, page 15, lists St Luke Chapel." });
+    await rep3("PATCH", `/applications/${g2}`, { ...base, organization_name: "St Luke Chapel", tax_id: "77-7777777", route: "group_exemption", group_exemption: { gen: "9999", central_ein: "222222222", central_name: "Example Conference of Churches" } });
+    check("editing the group exemption clears the reviewer's confirmation", !by(await ck(g2), "group_inclusion").ok);
+    check("then it's approved with no written override", (await admin("POST", `/admin/applications/${g}/status`, { status: "approved" })).status === 200);
+    const pubAll = (await stranger("GET", "/charities")).body;
+    const cw = pubAll.find((x: any) => x.id === appId);
+    check("a charity whose EIN the IRS lists says so", cw?.verified_by?.label === "IRS-listed charity" && cw.verified_by.basis === "irs" && !("tax_id" in cw), cw);
+    const hand = pubAll.find((x: any) => x.organization_name === "Hope Shelter");
+    check("one approved by hand, with an EIN the IRS doesn't list, never says IRS-listed", !hand || hand.verified_by?.basis === "review", hand);
+    const { publicRoute } = await import("../src/charityRoutes");
+    check("a US listing without its EIN on the IRS list says it was reviewed", publicRoute({ country: "United States" }, false).label === "Verified charity, reviewed by our team" && publicRoute({ country: "USA" }, true).basis === "irs");
+    check("outside the US it rests on the country's register", publicRoute({ country: "Canada" }, false).basis === "register");
+    const listed = (await stranger("GET", "/charities")).body.find((x: any) => x.id === g);
+    check("donors see how it was verified, and not the route's private fields", listed?.verified_by?.label === "Covered by the IRS group exemption of Example Conference of Churches" && !("group_exemption" in listed) && !("route" in listed), listed);
+
+    // Fiscal sponsor: a project without its own EIN, under an IRS-listed sponsor.
+    const f = (await rep3("POST", "/applications", { ...base, organization_name: "Eastside Food Project", tax_id: "", route: "fiscal_sponsor", fiscal_sponsor: { sponsor_name: "Example Community Fund", sponsor_ein: "333333333" } })).body.id;
+    check("a sponsored project needs no EIN of its own", !!f);
+    cs = await ck(f);
+    check("the sponsor's IRS listing is checked, and the agreement waits for a reviewer", by(cs, "sponsor_irs").ok && !by(cs, "sponsor_agreement").ok, cs);
+    const bad = (await rep3("POST", "/applications", { ...base, organization_name: "Other Project", tax_id: "", route: "fiscal_sponsor", fiscal_sponsor: { sponsor_name: "Not Listed Fund", sponsor_ein: "999999999" } })).body.id;
+    check("an unlisted sponsor is flagged", !by(await ck(bad), "sponsor_irs").ok);
+
+    // Church: never approved on a written override; the statement and the review are both required.
+    const ch = (await rep3("POST", "/applications", { ...base, organization_name: "Grace Fellowship", category: "religious", tax_id: "55-5555555", route: "church", church: { kind: "church", worship_address: "9 Elm St, Austin TX", service_schedule: "Sundays 10:00" } })).body.id;
+    check("a church application is taken when the route is open", !!ch);
+    check("an integrated auxiliary must name its church", (await rep3("POST", "/applications", { ...base, organization_name: "Grace Food Bank", tax_id: "66-6666666", route: "church", church: { kind: "integrated_auxiliary" } })).status === 400);
+    verified.add(ch); kybCompany.set(ch, "Grace Fellowship");
+    cs = await ck(ch);
+    check("the church route doesn't ask for an IRS listing", !by(cs, "irs") && by(cs, "church_statement").kind === "required" && by(cs, "church_review").kind === "required", cs);
+    const forced = await admin("POST", `/admin/applications/${ch}/status`, { status: "approved", override_reason: "Looks like a real church to me, approving anyway." });
+    check("a written reason can't approve a church", forced.status === 409, forced.body);
+    check("the statement must be the current version", (await rep3("POST", `/applications/${ch}/church-statement`, { version: "old", agree: true, name: "Rev Ana", title: "Pastor" })).status === 400);
+    check("only the charity signs it", (await donor("POST", `/applications/${ch}/church-statement`, { version: "2026-12-20", agree: true, name: "Rev Ana", title: "Pastor" })).status === 404);
+    check("the officer signs it", (await rep3("POST", `/applications/${ch}/church-statement`, { version: "2026-12-20", agree: true, name: "Rev Ana", title: "Pastor" })).status === 200);
+    const chForm = { ...base, organization_name: "Grace Fellowship", category: "religious", tax_id: "55-5555555", route: "church", church: { kind: "church", worship_address: "9 Elm St, Austin TX", service_schedule: "Sundays 10:00" } };
+    await rep3("PATCH", `/applications/${ch}`, { ...chForm, contact_phone: "555-0100" });
+    check("editing other details keeps the signed statement", by(await ck(ch), "church_statement").ok);
+    const { route: _r, church: _c, ...oldForm } = chForm;
+    await rep3("PATCH", `/applications/${ch}`, { ...oldForm, contact_phone: "555-0101" });
+    const kept = await db.collection<any>(P + "charity_applications").findOne({ _id: ch });
+    check("an edit that doesn't mention the route keeps it, and the statement", kept.route === "church" && kept.church?.kind === "church" && !!kept.church?.statement, kept);
+    check("the apply form is told whether the church route is open", (await stranger("GET", "/apply-options")).body.church_route_open === true);
+    const all = Object.fromEntries((await admin("GET", "/admin/church-criteria")).body.criteria.map((c: any) => [c.key, true]));
+    check("every characteristic must be marked", (await admin("POST", `/admin/applications/${ch}/route-review`, { kind: "church", criteria: { legal_existence: true }, meets: true, reasoning: "x".repeat(60), counsel_ref: "CR-1" })).status === 400);
+    check("a review without counsel's sign-off is refused", (await admin("POST", `/admin/applications/${ch}/route-review`, { kind: "church", criteria: all, meets: true, reasoning: "x".repeat(60), counsel_ref: "" })).status === 400);
+    const noServices = await admin("POST", `/admin/applications/${ch}/route-review`, { kind: "church", criteria: { ...all, services: false }, meets: true, reasoning: "x".repeat(60), counsel_ref: "CR-1" });
+    check("it can't meet the route without regular services", noServices.status === 400 && noServices.body.error.includes("Regular religious services"), noServices.body);
+    check("a full review is recorded", (await admin("POST", `/admin/applications/${ch}/route-review`, { kind: "church", criteria: all, meets: true, reasoning: "EIN letter, bylaws with dissolution clause, creed, weekly bulletins and two officers' KYC checked in Sumsub.", counsel_ref: "Counsel memo 2026-12-20" })).status === 200);
+    check("then the church is approved", (await admin("POST", `/admin/applications/${ch}/status`, { status: "approved" })).status === 200);
+    const chDoc = await db.collection<any>(P + "charity_applications").findOne({ _id: ch });
+    check("the listing runs out after 12 months", !!chDoc.route_expires_at && Math.abs(new Date(chDoc.route_expires_at).getTime() - Date.now() - 365 * 86_400_000) < 120_000, chDoc.route_expires_at);
+    const pub = (await stranger("GET", "/charities")).body.find((x: any) => x.id === ch);
+    check("donors are told it's a church not on the IRS list", pub?.verified_by?.route === "church" && pub.verified_by.label.includes("not on the IRS list"), pub);
+
+    // Renewal: a reminder 30 days out, then the listing pauses.
+    const lapsedWallets: string[] = [];
+    let r = await churchRenewals(db, P, Date.now() + 340 * 86_400_000, async (w) => lapsedWallets.push(w));
+    check("a renewal reminder goes out a month before", r.warned >= 1 && !!(await db.collection<any>(P + "alerts").findOne({ application_id: ch, kind: "church_renewal_due" })), r);
+    r = await churchRenewals(db, P, Date.now() + 340 * 86_400_000);
+    check("only once", r.warned === 0, r);
+    r = await churchRenewals(db, P, Date.now() + 366 * 86_400_000, async (w) => lapsedWallets.push(w));
+    const after = await db.collection<any>(P + "charity_applications").findOne({ _id: ch });
+    check("after 12 months the listing pauses, and comes off Bitcoin payouts", r.lapsed >= 1 && after.status === "under_review" && lapsedWallets.includes(after.wallet_address), { r, status: after.status });
+    check("and donors no longer see it", !(await stranger("GET", "/charities")).body.some((x: any) => x.id === ch));
+    for (const id of [g, g2, f, bad, ch]) await db.collection(P + "charity_applications").updateOne({ _id: id }, { $set: { status: "rejected" } });
   }
 
   console.log(`\n${passed} checks passed`);

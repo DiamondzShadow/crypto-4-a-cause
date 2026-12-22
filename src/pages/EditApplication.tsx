@@ -21,7 +21,7 @@ const formSchema = z.object({
   registration_number: z.string().min(1, "Registration number is required").max(100),
   tax_id: z.string().max(100).optional(),
   website: z.string().url("Please enter a valid URL").or(z.literal("")),
-  category: z.enum(["education", "health", "environment", "humanitarian", "animals", "arts_culture", "community", "other"]),
+  category: z.enum(["education", "health", "environment", "humanitarian", "animals", "arts_culture", "community", "religious", "other"]),
   contact_name: z.string().min(2, "Contact name is required").max(100),
   contact_email: z.string().email("Please enter a valid email").max(255),
   contact_phone: z.string().max(30).optional(),
@@ -56,6 +56,7 @@ const categories = [
   { value: "animals", label: "Animal Welfare" },
   { value: "arts_culture", label: "Arts & Culture" },
   { value: "community", label: "Community Development" },
+  { value: "religious", label: "Religious" },
   { value: "other", label: "Other" },
 ];
 

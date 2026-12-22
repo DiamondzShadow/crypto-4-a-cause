@@ -14,7 +14,7 @@ import * as btc from "@scure/btc-signer";
 import { alertCharity } from "./alerts";
 import { alchemyBtcEnabled, broadcast, btcRpc, feeRate, mempoolAccepts } from "./btcRelay";
 import {
-  DUST_SATS, NET, VAULT_ACCOUNT_PATH, VAULT_CSV_BLOCKS, VAULT_FEE_BPS, claimWitness, fingerprintHex, finalize, platformFee,
+  DUST_SATS, NET, VAULT_ACCOUNT_PATH, VAULT_CSV_BLOCKS, VAULT_FEE_BPS, claimFee, claimWitness, fingerprintHex, finalize, platformFee,
   signDigest, spendDigest, vaultAddress, vaultDescriptor, vaultKeys, vaultScript, vaultSpend, verifySig, type ClaimInput,
 } from "./vaultCore";
 
@@ -189,7 +189,7 @@ export async function vaultStatus(db: Db, prefix: string, app: any, lookup = utx
     treasury_address: treasuryAddress(), platform_xpub: platform.xpub, platform_fingerprint: platform.fingerprint,
     charity_xpub: v.xpub, charity_fingerprint: v.fingerprint, descriptor: vaultDescriptor(v, platform),
     coins: out, claimable_sats: confirmed, pending_sats: out.filter((c) => !c.confirmed).reduce((s, c) => s + c.value, 0),
-    platform_fee_sats: platformFee(confirmed),
+    platform_fee_sats: claimFee(confirmed),
   };
 }
 
@@ -227,7 +227,7 @@ export async function claimVault(db: Db, prefix: string, app: any, body: any, lo
   const treasury = treasuryAddress()!;
   const outputs = reqOutputs.map((o) => ({ address: String(o?.address ?? ""), amount: Number(o?.amount) }));
   if (outputs.some((o) => !isAddress(o.address) || !Number.isSafeInteger(o.amount) || o.amount < DUST_SATS)) return { error: "Every output needs a valid Bitcoin address and at least 546 sats.", status: 400 };
-  const fee = platformFee(total);
+  const fee = claimFee(total);
   const toTreasury = outputs.filter((o) => o.address === treasury).reduce((s, o) => s + o.amount, 0);
   if (toTreasury < fee) return { error: `The claim must pay the ${VAULT_FEE_BPS / 100}% platform fee (${fee} sats) to ${treasury}.`, status: 400 };
   const spent = outputs.reduce((s, o) => s + o.amount, 0);

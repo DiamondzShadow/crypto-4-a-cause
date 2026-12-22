@@ -120,7 +120,7 @@ const Dashboard = () => {
         </figure>
         {!viewAs && (<>
         <div className="mt-10"><RoleSwitcher /></div>
-        <p className="m-0 mt-6 break-all text-[13px] text-ed-muted">{user?.email}</p>
+        <p className="m-0 mt-6 break-all text-[13px] text-ed-muted">{user?.email ?? user?.wallets[0]}</p>
         <button type="button" onClick={handleSignOut} className={`mt-2 ${smallCaps} text-ed-ink underline underline-offset-4`}>Sign out</button>
         </>)}
         </div>

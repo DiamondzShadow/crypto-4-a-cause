@@ -1,6 +1,16 @@
 // Client for c4c-api, our own backend, served from the same origin at /api (see server/).
 // The session lives in an httpOnly cookie, so nothing here stores or sees a token.
 import type { VaultStatus } from "@/lib/btcVault";
+import type { LockedKey } from "@/lib/vaultKeyLock";
+
+/** A vault's locked keys and backup people, as the signed-in person may see them. */
+export interface VaultKeys {
+  owner: boolean;
+  mine: (LockedKey & { created_at: string })[];
+  all?: { id: string; label: string; user_id: string; created_at: string }[];
+  members?: { user_id: string; name: string; email: string | null; account: { email: string | null; wallet: string | null; name: string | null } | null; email_matches: boolean; status: "pending" | "confirmed"; joined_at: string; confirmed_at: string | null }[];
+  invites?: { id: string; name: string; email: string | null; created_at: string; expires_at: string }[];
+}
 
 const BASE = (import.meta.env.VITE_C4C_API_URL as string | undefined)?.replace(/\/+$/, "") || "/api";
 
@@ -10,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: "GET" | "POST" | "PATCH" | "PUT", path: string, body?: unknown): Promise<T> {
+async function call<T>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method,
     credentials: "include",
@@ -24,15 +34,31 @@ async function call<T>(method: "GET" | "POST" | "PATCH" | "PUT", path: string, b
 
 export interface AppUser {
   id: string;
-  email: string;
+  /** Null for an account that signs in with a wallet only. */
+  email: string | null;
+  /** Wallets that sign in to this account (thirdweb), lowercase. */
+  wallets: string[];
   user_metadata: { contact_name?: string };
   roles: string[];
+  /** Where the account link goes: "/admin", "/dashboard", "/donor-dashboard", or null for a new account. */
+  home: string | null;
 }
 
-export type Category = "education" | "health" | "environment" | "humanitarian" | "animals" | "arts_culture" | "community" | "other";
+export type Category = "education" | "health" | "environment" | "humanitarian" | "animals" | "arts_culture" | "community" | "religious" | "other";
+/** How a US charity is approved (server/src/charityRoutes.ts). */
+export type Route = "irs_listed" | "group_exemption" | "church" | "fiscal_sponsor";
+export type ChurchKind = "church" | "integrated_auxiliary" | "convention";
+export interface RouteDetails {
+  route?: Route;
+  group_exemption?: { gen: string; central_ein: string; central_name: string } | null;
+  fiscal_sponsor?: { sponsor_name: string; sponsor_ein: string } | null;
+  church?: { kind: ChurchKind; worship_address: string | null; service_schedule: string | null; affiliated_church: string | null; statement?: { version: string; name: string; title: string; at: string } | null } | null;
+}
+/** What donors see about how a charity was verified. */
+export interface VerifiedBy { route: Route; label: string; expires_at?: string | null; /** irs_listed only: what the listing rests on. */ basis?: "irs" | "register" | "review" }
 export type ApplicationStatus = "pending" | "under_review" | "approved" | "rejected";
 
-export interface CharityApplication {
+export interface CharityApplication extends RouteDetails {
   id: string;
   user_id: string;
   organization_name: string;
@@ -75,6 +101,7 @@ export interface PublicCharity {
   btc_payout?: BtcPayout;
   /** The charity takes Bitcoin into its own vault. */
   btc_vault?: boolean;
+  verified_by?: VerifiedBy;
 }
 
 export interface DonorProfile {
@@ -91,11 +118,21 @@ export interface DonorProfile {
 
 export const api = {
   me: () => call<{ user: AppUser | null }>("GET", "/auth/me"),
+  walletMessage: (address: string) => call<{ nonce: string; message: string }>("POST", "/auth/wallet/message", { address }),
+  walletAuth: (b: { address: string; nonce: string; signature: string; link?: boolean }) => call<{ user: AppUser }>("POST", "/auth/wallet", b),
   signUp: (email: string, password: string, contact_name: string) => call<{ user: AppUser }>("POST", "/auth/signup", { email, password, contact_name }),
   signIn: (email: string, password: string) => call<{ user: AppUser }>("POST", "/auth/signin", { email, password }),
   signOut: () => call<{ ok: true }>("POST", "/auth/signout", {}),
 
-  charities: (limit?: number) => call<PublicCharity[]>("GET", `/charities${limit ? `?limit=${limit}` : ""}`),
+  /** withTests: also our own "(internal test)" listings, which public lists leave out. */
+  charities: (limit?: number, withTests = false) => {
+    const q = [limit ? `limit=${limit}` : "", withTests ? "include=tests" : ""].filter(Boolean).join("&");
+    return call<PublicCharity[]>("GET", `/charities${q ? `?${q}` : ""}`);
+  },
+  applyOptions: () => call<{ church_route_open: boolean }>("GET", "/apply-options"),
+  churchStatement: (id: string, b: { version: string; agree: boolean; name: string; title: string }) => call<{ ok: true; version: string }>("POST", `/applications/${encodeURIComponent(id)}/church-statement`, b),
+  adminChurchCriteria: () => call<{ criteria: ChurchCriterion[] }>("GET", "/admin/church-criteria"),
+  adminRouteReview: (id: string, b: Record<string, unknown>) => call<{ ok: true }>("POST", `/admin/applications/${encodeURIComponent(id)}/route-review`, b),
   stats: () => call<{ charities: number; donations_confirmed: number; granted_usd: number }>("GET", "/stats"),
   received: (wallet: string) => call<{ byToken: Record<string, number>; count: number }>("GET", `/charities/received?wallet=${encodeURIComponent(wallet)}`),
 
@@ -107,7 +144,17 @@ export const api = {
   claimUsdc: (id: string, b: { ids: string[]; to: string; deadline: string; signature: string; charity?: string }) =>
     call<{ tx_hash: string; to_charity_raw: string; fee_raw: string }>("POST", `/applications/${encodeURIComponent(id)}/usdc-gifts/claim`, b),
   vaultStatus: (id: string) => call<VaultStatus>("GET", `/applications/${encodeURIComponent(id)}/btc-vault`),
-  setVault: (id: string, k: { xpub: string; fingerprint: string }) => call<{ ok: true }>("PUT", `/applications/${encodeURIComponent(id)}/btc-vault`, k),
+  setVault: (id: string, k: { xpub: string; fingerprint: string; key?: LockedKey }) => call<{ ok: true }>("PUT", `/applications/${encodeURIComponent(id)}/btc-vault`, k),
+  vaultKeys: (id: string) => call<VaultKeys>("GET", `/applications/${encodeURIComponent(id)}/btc-vault/keys`),
+  addVaultKey: (id: string, k: LockedKey) => call<{ ok: true }>("POST", `/applications/${encodeURIComponent(id)}/btc-vault/keys`, k),
+  removeVaultKey: (id: string, keyId: string) => call<{ ok: true }>("DELETE", `/applications/${encodeURIComponent(id)}/btc-vault/keys/${encodeURIComponent(keyId)}`),
+  inviteVaultMember: (id: string, b: { name: string; email?: string; iv: string; ct: string }) => call<{ id: string; expires_at: string }>("POST", `/applications/${encodeURIComponent(id)}/btc-vault/invites`, b),
+  cancelVaultInvite: (id: string, inviteId: string) => call<{ ok: true }>("DELETE", `/applications/${encodeURIComponent(id)}/btc-vault/invites/${encodeURIComponent(inviteId)}`),
+  confirmVaultMember: (id: string, userId: string) => call<{ ok: true }>("POST", `/applications/${encodeURIComponent(id)}/btc-vault/members/${encodeURIComponent(userId)}/confirm`, {}),
+  removeVaultMember: (id: string, userId: string) => call<{ ok: true }>("DELETE", `/applications/${encodeURIComponent(id)}/btc-vault/members/${encodeURIComponent(userId)}`),
+  vaultInvite: (inviteId: string) => call<{ organization_name: string; name: string; xpub: string; iv: string; ct: string; expires_at: string }>("GET", `/vault-invites/${encodeURIComponent(inviteId)}`),
+  acceptVaultInvite: (inviteId: string, key: LockedKey) => call<{ ok: true; organization_name: string; status: string }>("POST", `/vault-invites/${encodeURIComponent(inviteId)}/accept`, { key }),
+  myVaults: () => call<{ vaults: { application_id: string; organization_name: string; status: "pending" | "confirmed" }[] }>("GET", "/my-vaults"),
   claimVault: (id: string, body: unknown) => call<{ txid: string; total_sats: number; platform_fee_sats: number; miner_fee_sats: number }>("POST", `/applications/${encodeURIComponent(id)}/btc-vault/claim`, body),
   alerts: () => call<{ unread: number; email_enabled: boolean; alerts: CharityAlert[] }>("GET", "/alerts"),
   readAlerts: (ids?: string[]) => call<{ ok: true }>("POST", "/alerts/read", ids ? { ids } : {}),
@@ -269,7 +316,15 @@ export interface CharityCheck {
 }
 export interface ApplicationChecks { checks: CharityCheck[]; ready: boolean; pending_wallet: string | null }
 /** An application as the review desk sees it: the record plus any wallet change and the decision trail. */
+export interface ChurchCriterion { key: string; label: string; core: boolean }
+export interface RouteReviews {
+  group_inclusion?: { confirmed: boolean; note: string; at: string } | null;
+  sponsor_agreement?: { confirmed: boolean; note: string; at: string } | null;
+  church?: { criteria: Record<string, boolean>; meets: boolean; reasoning: string; counsel_ref: string; at: string; expires_at: string } | null;
+}
 export interface AdminApplication extends CharityApplication {
+  route_review?: RouteReviews | null;
+  route_expires_at?: string | null;
   pending_wallet?: { address: string; requested_at: string } | null;
   wallet_history?: { from: string; to: string; at: string; reason?: string }[];
   approval_override?: { reason: string; at: string } | null;

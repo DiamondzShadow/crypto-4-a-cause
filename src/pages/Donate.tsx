@@ -18,6 +18,7 @@ import volunteers from "@/assets/photos/volunteers.webp";
 import envelope from "@/assets/photos/envelope.webp";
 import WalletButton from "@/components/site/WalletButton";
 import DonateBtc from "@/components/donate/DonateBtc";
+import VerifiedBy from "@/components/VerifiedBy";
 import { savedBtcOrders, type SavedBtcOrder } from "@/lib/btcOrders";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,6 +29,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   animals: "Animals",
   arts_culture: "Arts & Culture",
   community: "Community",
+  religious: "Religious",
   other: "Other",
 };
 
@@ -66,7 +68,8 @@ const Donate = () => {
   const onArbitrum = chain?.id === ARBITRUM_CHAIN_ID;
 
   useEffect(() => {
-    api.charities()
+    // A link that names a charity (or a Bitcoin donation) may point at one of our test listings, which lists leave out.
+    api.charities(undefined, !!params.get("charity") || !!params.get("btc"))
       .then((list) => setCharities(Array.isArray(list) ? list : []))
       .catch(() => toast({ title: "Couldn't load charities", description: "Please refresh to try again.", variant: "destructive" }))
       .finally(() => setLoading(false));
@@ -102,9 +105,10 @@ const Donate = () => {
     if (c) setCharity(c);
   }, [charityParam, loading, charities, charity]);
 
+  // A test listing is loaded only so its own link works; the picker never offers it.
   const filtered = charities.filter((c) => {
     const q = query.toLowerCase();
-    return (!category || c.category === category) && (c.organization_name.toLowerCase().includes(q) || c.mission_statement.toLowerCase().includes(q));
+    return !/\(internal test\)/i.test(c.organization_name) && (!category || c.category === category) && (c.organization_name.toLowerCase().includes(q) || c.mission_statement.toLowerCase().includes(q));
   });
 
   const isUsdc = asset.symbol === "USDC";
@@ -268,7 +272,10 @@ const Donate = () => {
                       </a>
                     )}
                   </div>
-                  <p className="m-0 line-clamp-3 max-w-[520px] text-[16px] leading-[1.65] text-[#3A352F]">{c.mission_statement}</p>
+                  <div>
+                    <p className="m-0 line-clamp-3 max-w-[520px] text-[16px] leading-[1.65] text-[#3A352F]">{c.mission_statement}</p>
+                    <VerifiedBy charity={c} />
+                  </div>
                   <button type="button" onClick={() => setCharity(c)} className="justify-self-start text-[17px] font-medium text-ed-brand underline decoration-1 underline-offset-[5px]">
                     Give →
                   </button>
@@ -353,9 +360,11 @@ const Donate = () => {
         <div>
           <Folio>About</Folio>
           <p className="m-0 mt-4 font-editorial text-[30px] leading-[1.2]">{charity.mission_statement}</p>
-          <ul className="m-0 mt-10 list-none border-t border-ed-line p-0">
-            {checks.map((c) => <li key={c} className="border-b border-ed-line py-3.5 text-[15px] text-[#3A352F]">{c}</li>)}
-          </ul>
+          {charity.verified_by ? <div className="mt-8 border-t border-ed-line pt-2"><VerifiedBy charity={charity} /></div> : (
+            <ul className="m-0 mt-10 list-none border-t border-ed-line p-0">
+              {checks.map((c) => <li key={c} className="border-b border-ed-line py-3.5 text-[15px] text-[#3A352F]">{c}</li>)}
+            </ul>
+          )}
           {charity.website && (
             <a href={externalUrl(charity.website)} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex items-center gap-1 text-[15px] text-ed-ink underline underline-offset-4">
               {charity.website.replace(/^https?:\/\//, "")} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

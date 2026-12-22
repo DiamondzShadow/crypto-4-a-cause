@@ -38,7 +38,7 @@ const DonorGifts = () => {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const gifts = useQuery({ queryKey: ["my-donations"], queryFn: () => api.myDonations(), staleTime: 30_000 });
-  const charities = useQuery({ queryKey: ["charities-all"], queryFn: () => api.charities(), staleTime: 300_000 });
+  const charities = useQuery({ queryKey: ["charities-all-with-tests"], queryFn: () => api.charities(undefined, true), staleTime: 300_000 });
   const names = new Map((charities.data ?? []).map((c) => [c.id, c.organization_name]));
   const rows = gifts.data ?? [];
 

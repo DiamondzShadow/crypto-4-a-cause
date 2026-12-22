@@ -7,6 +7,7 @@
 // the recorded sender to the charity's wallet for exactly the recorded amount, and sits MIN_CONFIRMATIONS
 // deep. A receipt that doesn't match is `failed`. No receipt yet stays `pending`; after a day it is `failed`.
 import type { Db } from "mongodb";
+import { rpcCall, rpcUrls } from "./rpc";
 
 export const POLYGON_CHAIN_ID = 137;
 export const ARBITRUM_CHAIN_ID = 42161;
@@ -28,34 +29,13 @@ const MIN_CONFIRMATIONS = Number(process.env.MIN_CONFIRMATIONS ?? "3");
 const MIN_CONFIRMATIONS_ARB = Number(process.env.MIN_CONFIRMATIONS_ARB ?? "20");
 const GIVE_UP_MS = 24 * 3_600_000;
 
-/** Polygon RPC: RPC_137 override, else Uniblock with UNIBLOCK_API_KEY, else the public endpoint. */
-export function polygonRpc() {
-  if (process.env.RPC_137) return process.env.RPC_137;
-  const key = process.env.UNIBLOCK_API_KEY;
-  return key ? `https://api.uniblock.dev/uni/v1/json-rpc?chainId=137&apiKey=${encodeURIComponent(key)}` : "https://polygon-rpc.com";
-}
+/** The first endpoint in the RPC order for Polygon / Arbitrum (see rpc.ts: Alchemy, then Uniblock, then public). */
+export const polygonRpc = () => rpcUrls(POLYGON_CHAIN_ID)[0];
+export const arbitrumRpc = () => rpcUrls(ARBITRUM_CHAIN_ID)[0];
 
-/** Arbitrum One RPC: RPC_42161 override, else Alchemy with ALCHEMY_API_KEY, else Uniblock with UNIBLOCK_API_KEY. */
-export function arbitrumRpc() {
-  if (process.env.RPC_42161) return process.env.RPC_42161;
-  if (process.env.ALCHEMY_API_KEY) return `https://arb-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`;
-  const key = process.env.UNIBLOCK_API_KEY;
-  return key ? `https://api.uniblock.dev/uni/v1/json-rpc?chainId=42161&apiKey=${encodeURIComponent(key)}` : "https://arb1.arbitrum.io/rpc";
-}
-
-const rpcUrl = (chainId: number) => (chainId === ARBITRUM_CHAIN_ID ? arbitrumRpc() : polygonRpc());
-
+/** A JSON-RPC call through the RPC order: Alchemy, then Uniblock, then the public endpoint. */
 async function rpc<T>(method: string, params: unknown[], chainId: number = POLYGON_CHAIN_ID): Promise<T> {
-  const res = await fetch(rpcUrl(chainId), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`RPC ${method} HTTP ${res.status}`);
-  const json: any = await res.json();
-  if (json.error) throw new Error(`${method}: ${json.error.message}`);
-  return json.result as T;
+  return rpcCall<T>(chainId, method, params);
 }
 
 type Outcome = { outcome: "confirmed"; blockNumber: number; giftId?: string } | { outcome: "failed" | "pending" };

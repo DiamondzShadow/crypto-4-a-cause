@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, User, MapPin, Wallet, FileText, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Building2, User, MapPin, Wallet, FileText, CheckCircle2, Loader2, ShieldCheck, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
+import { RouteStep } from "@/components/apply/RouteStep";
 import { ConnectButton, useActiveAccount } from "thirdweb/react";
 import { SITE_WALLETS, thirdwebClient, thirdwebConfigured, arbitrumChain } from "@/lib/c4c";
 import SumsubKyb from "@/components/SumsubKyb";
@@ -26,7 +27,7 @@ import forms from "@/assets/photos/forms.webp";
 const formSchema = z.object({
   organization_name: z.string().min(2, "Organization name is required").max(200),
   website: z.string().url("Please enter a valid URL").or(z.literal("")),
-  category: z.enum(["education", "health", "environment", "humanitarian", "animals", "arts_culture", "community", "other"]),
+  category: z.enum(["education", "health", "environment", "humanitarian", "animals", "arts_culture", "community", "religious", "other"]),
   contact_name: z.string().min(2, "Contact name is required").max(100),
   contact_email: z.string().email("Please enter a valid email").max(255),
   contact_phone: z.string().max(30).optional(),
@@ -41,14 +42,52 @@ const formSchema = z.object({
   annual_budget: z.string().optional(),
   how_heard_about_us: z.string().max(500).optional(),
   tax_id: z.string().max(20).optional(),
+  // How the organization is tax-exempt (step 2; server/src/charityRoutes.ts).
+  route: z.enum(["irs_listed", "group_exemption", "church", "fiscal_sponsor"]).default("irs_listed"),
+  gen: z.string().max(10).optional(),
+  central_name: z.string().max(200).optional(),
+  central_ein: z.string().max(20).optional(),
+  sponsor_name: z.string().max(200).optional(),
+  sponsor_ein: z.string().max(20).optional(),
+  church_kind: z.enum(["church", "integrated_auxiliary", "convention"]).optional(),
+  worship_address: z.string().max(300).optional(),
+  service_schedule: z.string().max(500).optional(),
+  affiliated_church: z.string().max(200).optional(),
 }).superRefine((d, ctx) => {
-  // US organizations give their EIN; it's checked against the IRS list of organizations eligible for tax-deductible gifts.
-  if (/^(us|usa|u\.s\.a?\.?|united states( of america)?|america)$/i.test(d.country.trim()) && !/^\d{2}-?\d{7}$/.test((d.tax_id ?? "").trim())) {
+  const ein = (v?: string) => /^\d{2}-?\d{7}$/.test((v ?? "").trim());
+  const need = (path: string, ok: boolean, message: string) => { if (!ok) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message }); };
+  if (d.route === "group_exemption") {
+    need("gen", /^\d{4}$/.test((d.gen ?? "").trim()), "The 4-digit group exemption number (GEN) from your denomination's IRS letter");
+    need("central_name", !!d.central_name?.trim(), "Your denomination's name");
+    need("central_ein", ein(d.central_ein), "Your denomination's EIN, like 12-3456789");
+  }
+  if (d.route === "fiscal_sponsor") {
+    need("sponsor_name", !!d.sponsor_name?.trim(), "Your sponsor's name");
+    need("sponsor_ein", ein(d.sponsor_ein), "Your sponsor's EIN, like 12-3456789");
+  }
+  if (d.route === "church") {
+    need("church_kind", !!d.church_kind, "Say which of the three you are");
+    if (d.church_kind === "integrated_auxiliary") need("affiliated_church", !!d.affiliated_church?.trim(), "Name the church you belong to");
+    else if (d.church_kind) {
+      need("worship_address", !!d.worship_address?.trim(), "Where services are held");
+      need("service_schedule", !!d.service_schedule?.trim(), "When services are held");
+    }
+  }
+  // US organizations give their EIN (a sponsored project gives its sponsor's instead); it's checked against the IRS list.
+  if (d.route !== "fiscal_sponsor" && /^(us|usa|u\.s\.a?\.?|united states( of america)?|america)$/i.test(d.country.trim()) && !ein(d.tax_id)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["tax_id"], message: "US organizations: enter your EIN, like 12-3456789" });
   }
 });
 
 type FormData = z.infer<typeof formSchema>;
+
+/** The route and its own details, as the server reads them. */
+const routeInput = (d: FormData) => ({
+  route: d.route,
+  group_exemption: d.route === "group_exemption" ? { gen: d.gen ?? "", central_name: d.central_name ?? "", central_ein: d.central_ein ?? "" } : null,
+  fiscal_sponsor: d.route === "fiscal_sponsor" ? { sponsor_name: d.sponsor_name ?? "", sponsor_ein: d.sponsor_ein ?? "" } : null,
+  church: d.route === "church" ? { kind: d.church_kind!, worship_address: d.worship_address ?? null, service_schedule: d.service_schedule ?? null, affiliated_church: d.affiliated_church ?? null } : null,
+});
 
 /** Version of the Charity Listing Agreement the applicant accepts (docs/legal/charity-listing-agreement.md). */
 export const AGREEMENT_VERSION = "2026-12-06";
@@ -60,12 +99,15 @@ const AGREEMENT_CHECKS = [
 
 const steps = [
   { id: 1, title: "Charity", icon: Building2 },
-  { id: 2, title: "Contact", icon: User },
-  { id: 3, title: "Address", icon: MapPin },
-  { id: 4, title: "Wallet", icon: Wallet },
-  { id: 5, title: "Mission", icon: FileText },
-  { id: 6, title: "Agreement", icon: ShieldCheck },
+  { id: 2, title: "Tax status", icon: Landmark },
+  { id: 3, title: "Contact", icon: User },
+  { id: 4, title: "Address", icon: MapPin },
+  { id: 5, title: "Wallet", icon: Wallet },
+  { id: 6, title: "Mission", icon: FileText },
+  { id: 7, title: "Agreement", icon: ShieldCheck },
 ];
+const WALLET_STEP = 5;
+const LAST_STEP = steps.length;
 
 const categories = [
   { value: "education", label: "Education" },
@@ -75,6 +117,7 @@ const categories = [
   { value: "animals", label: "Animal Welfare" },
   { value: "arts_culture", label: "Arts & Culture" },
   { value: "community", label: "Community Development" },
+  { value: "religious", label: "Religious" },
   { value: "other", label: "Other" },
 ];
 
@@ -88,7 +131,7 @@ const currencies = [
 
 const CharityApply = () => {
   const [currentStep, setCurrentStep] = useState(1);
-  // Step 6: the three confirmations of the Charity Listing Agreement.
+  // Last step: the three confirmations of the Charity Listing Agreement.
   const [agreed, setAgreed] = useState([false, false, false]);
   const allAgreed = agreed.every(Boolean);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -136,6 +179,7 @@ const CharityApply = () => {
     resolver: zodResolver(formSchema),
     defaultValues: {
       preferred_fiat_currency: "USD",
+      route: "irs_listed",
       tax_id: "",
       website: "",
       contact_phone: "",
@@ -154,7 +198,7 @@ const CharityApply = () => {
         description: "Connect the payout wallet and sign to prove ownership.",
         variant: "destructive",
       });
-      setCurrentStep(4);
+      setCurrentStep(WALLET_STEP);
       return;
     }
 
@@ -184,6 +228,7 @@ const CharityApply = () => {
           annual_budget: data.annual_budget || null,
           how_heard_about_us: data.how_heard_about_us || null,
           tax_id: data.tax_id?.trim() || null,
+          ...routeInput(data),
         });
 
       setApplicationId(inserted.id);
@@ -216,7 +261,7 @@ const CharityApply = () => {
   };
 
   const nextStep = async () => {
-    if (currentStep === 4 && !walletSignature) {
+    if (currentStep === WALLET_STEP && !walletSignature) {
       toast({
         title: "Prove wallet ownership",
         description: "Connect the payout wallet and sign before continuing.",
@@ -226,7 +271,7 @@ const CharityApply = () => {
     }
     const fieldsToValidate = getFieldsForStep(currentStep);
     const isValid = await form.trigger(fieldsToValidate as any);
-    if (isValid && currentStep < 6) {
+    if (isValid && currentStep < LAST_STEP) {
       setCurrentStep(currentStep + 1);
     }
   };
@@ -238,11 +283,12 @@ const CharityApply = () => {
   const getFieldsForStep = (step: number): (keyof FormData)[] => {
     switch (step) {
       case 1: return ["organization_name", "category"];
-      case 2: return ["contact_name", "contact_email"];
-      case 3: return ["address_line1", "city", "postal_code", "country", "tax_id"];
-      case 4: return [];
-      case 5: return ["mission_statement"];
-      case 6: return [];
+      case 2: return ["route", "gen", "central_name", "central_ein", "sponsor_name", "sponsor_ein", "church_kind", "worship_address", "service_schedule", "affiliated_church"];
+      case 3: return ["contact_name", "contact_email"];
+      case 4: return ["address_line1", "city", "postal_code", "country", "tax_id"];
+      case 5: return [];
+      case 6: return ["mission_statement"];
+      case 7: return [];
       default: return [];
     }
   };
@@ -255,7 +301,7 @@ const CharityApply = () => {
     );
   }
 
-  const walletStep = currentStep === 4;
+  const walletStep = currentStep === WALLET_STEP;
   return (
     <SitePage>
       <section className="grid md:grid-cols-[minmax(0,42%)_minmax(0,1fr)]">
@@ -272,7 +318,7 @@ const CharityApply = () => {
         <div className="px-6 pb-24 pt-12 md:px-[8%] md:pt-16">
           <Folio>For charities · Step {currentStep} of {steps.length}</Folio>
           {/* Steps, as a ruled contents line */}
-          <ol className="m-0 mb-12 mt-4 grid list-none grid-cols-3 gap-x-4 border-t border-ed-ink p-0 sm:grid-cols-6">
+          <ol className="m-0 mb-12 mt-4 grid list-none grid-cols-4 gap-x-4 border-t border-ed-ink p-0 sm:grid-cols-7">
             {steps.map((step) => {
               const on = currentStep === step.id;
               const done = currentStep > step.id;
@@ -286,7 +332,7 @@ const CharityApply = () => {
           </ol>
           {currentStep === 1 && (
             <p className="m-0 -mt-4 mb-10 max-w-[560px] text-[17px] leading-[1.65] text-[#3A352F]">
-              Six short steps, about twenty minutes. Listing is free: the 2.5% platform fee is taken only when you claim a USDC or Bitcoin gift, and never on C4C.
+              Seven short steps, about twenty minutes. Listing is free: the 2.5% platform fee is taken only when you claim a USDC or Bitcoin gift, and never on C4C.
             </p>
           )}
 
@@ -363,8 +409,11 @@ const CharityApply = () => {
                   </div>
                 )}
 
-                {/* Step 2: Contact Information */}
-                {currentStep === 2 && (
+                {/* Step 2: Tax status, the approval route */}
+                {currentStep === 2 && <RouteStep form={form} />}
+
+                {/* Step 3: Contact Information */}
+                {currentStep === 3 && (
                   <div className="space-y-6">
                     <h2 className="mb-8 font-editorial text-[48px] leading-[1] tracking-[-0.01em] text-foreground md:text-[60px]">Contact</h2>
                     <FormField
@@ -415,8 +464,8 @@ const CharityApply = () => {
                   </div>
                 )}
 
-                {/* Step 3: Address */}
-                {currentStep === 3 && (
+                {/* Step 4: Address */}
+                {currentStep === 4 && (
                   <div className="space-y-6">
                     <h2 className="mb-8 font-editorial text-[48px] leading-[1] tracking-[-0.01em] text-foreground md:text-[60px]">Address</h2>
                     <FormField
@@ -506,7 +555,7 @@ const CharityApply = () => {
                       name="tax_id"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>EIN (required for US organizations)</FormLabel>
+                          <FormLabel>EIN (required for US organizations, except projects with a fiscal sponsor)</FormLabel>
                           <FormControl>
                             <Input placeholder="12-3456789" {...field} />
                           </FormControl>
@@ -521,8 +570,8 @@ const CharityApply = () => {
                   </div>
                 )}
 
-                {/* Step 4: Crypto Details */}
-                {currentStep === 4 && (
+                {/* Step 5: Crypto Details */}
+                {currentStep === WALLET_STEP && (
                   <div className="space-y-6">
                     <h2 className="m-0 font-editorial text-[52px] leading-[0.98] tracking-[-0.02em] text-foreground md:text-[72px]">Your organization’s<br />wallet.</h2>
                     <p className="m-0 max-w-[560px] text-[18px] leading-[1.6] text-[#3A352F]">
@@ -611,8 +660,8 @@ const CharityApply = () => {
                   </div>
                 )}
 
-                {/* Step 5: Mission */}
-                {currentStep === 5 && (
+                {/* Step 6: Mission */}
+                {currentStep === 6 && (
                   <div className="space-y-6">
                     <h2 className="mb-8 font-editorial text-[48px] leading-[1] tracking-[-0.01em] text-foreground md:text-[60px]">Mission and more</h2>
                     <FormField
@@ -663,8 +712,8 @@ const CharityApply = () => {
                   </div>
                 )}
 
-                {/* Step 6: Charity Listing Agreement */}
-                {currentStep === 6 && (
+                {/* Step 7: Charity Listing Agreement */}
+                {currentStep === 7 && (
                   <div className="space-y-6">
                     <h2 className="font-editorial text-[48px] leading-[1] tracking-[-0.01em] text-foreground md:text-[60px]">Last step: the listing agreement</h2>
                     <p className="text-sm text-muted-foreground">
@@ -710,7 +759,7 @@ const CharityApply = () => {
                   >
                     Back
                   </Button>
-                  {currentStep < 6 ? (
+                  {currentStep < LAST_STEP ? (
                     <Button type="button" onClick={nextStep}>
                       Continue
                     </Button>

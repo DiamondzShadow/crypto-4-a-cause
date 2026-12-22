@@ -8,9 +8,16 @@
 // reading the Polygon receipt and finding a matching ERC-20 Transfer (see donations.ts).
 import { Hono, type Context, type Next } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { lockedKeyOf, mountVaultKeys, vaultAccess } from "./vaultKeys";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
 import { ARBITRUM_CHAIN_ID, LIVE_ASSETS, USDC_ADDRESSES, charityClaims, syncGiftStates, verifyDonation } from "./donations";
+import { createPublicClient, type Hex } from "viem";
+import { rpcTransport } from "./rpc";
+import { arbitrum } from "viem/chains";
+
+/** Arbitrum client for checking smart-account signatures (ERC-1271 / ERC-6492) at sign-in. */
+const arbitrumClient = () => createPublicClient({ chain: arbitrum, transport: rpcTransport(42161) });
 import { claimTerms, gaslessClaimsEnabled, submitSignedClaim } from "./claims";
 import { blockers, charityChecks, taxCheck } from "./charityChecks";
 import { irsReady, isUS, lookupEin, normalizeEin, type IrsRecord } from "./irs";
@@ -21,8 +28,9 @@ import { relayEnabled } from "./btcRelay";
 import { claimVault, createVaultOrder, vaultEnabled, vaultStatus } from "./btcVault";
 import { isVaultXpub } from "./vaultCore";
 import { alertCharity, emailEnabled } from "./alerts";
+import { CHURCH_CRITERIA, CHURCH_STATEMENT_VERSION, churchStatement, churchStatus, publicRoute, routeChecks, routeFields, routeOf, routeReview } from "./charityRoutes";
 
-export const CATEGORIES = ["education", "health", "environment", "humanitarian", "animals", "arts_culture", "community", "other"] as const;
+export const CATEGORIES = ["education", "health", "environment", "humanitarian", "animals", "arts_culture", "community", "religious", "other"] as const;
 const STATUSES = ["pending", "under_review", "approved", "rejected"] as const;
 const SESSION_COOKIE = "c4c_session";
 const SESSION_DAYS = 30;
@@ -30,6 +38,10 @@ const SESSION_DAYS = 30;
 export const AGREEMENT_VERSION = "2026-12-06";
 
 export interface Config {
+  /** Opens the church route (charityRoutes.ts). Off until the privacy policy and terms are updated and counsel signs off. */
+  churchRoute?: boolean;
+  /** Tests: check a sign-in signature without a chain. */
+  verifyWalletSignature?: (address: string, message: string, signature: string) => Promise<boolean>;
   db: Db;
   /** Origins allowed to send state-changing requests (the site itself, plus local dev). */
   origins: string[];
@@ -66,7 +78,8 @@ export interface Config {
   prefix?: string;
 }
 
-type User = { _id: string; email: string; contact_name: string; password_hash: string; created_at: Date };
+/** An account: email and password, a wallet (thirdweb sign-in), or both once a wallet is linked. */
+type User = { _id: string; email?: string | null; contact_name: string; password_hash?: string; wallets?: string[]; created_at: Date };
 type Vars = { user: User | null };
 
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -84,7 +97,7 @@ const out = <T extends { _id: string }>(d: T) => {
   delete rest.password_hash;
   return { id: _id, ...rest };
 };
-const publicUser = (u: User, roles: string[]) => ({ id: u._id, email: u.email, user_metadata: { contact_name: u.contact_name }, roles });
+const publicUser = (u: User, roles: string[], home: string | null = null) => ({ id: u._id, email: u.email ?? null, wallets: u.wallets ?? [], user_metadata: { contact_name: u.contact_name }, roles, home });
 
 /** Fixed-window limiter per key, for sign-in and sign-up. */
 function limiter(max: number, windowMs: number) {
@@ -102,7 +115,7 @@ function limiter(max: number, windowMs: number) {
 }
 
 /** The application fields a charity fills in. Status, owner and timestamps are the server's. */
-function applicationFields(b: any) {
+function applicationFields(b: any, opts: { churchRoute: boolean } = { churchRoute: false }) {
   const f = {
     organization_name: str(b.organization_name, 200),
     registration_number: str(b.registration_number, 100) || "verified-via-kyb",
@@ -129,18 +142,29 @@ function applicationFields(b: any) {
   if (!(CATEGORIES as readonly string[]).includes(f.category)) return { error: "Unknown category" };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact_email)) return { error: "Contact email is not valid" };
   if (!isWallet(f.wallet_address)) return { error: "Payout wallet must be a 0x address" };
-  if (isUS(f.country)) {
+  const rt = routeFields(b, opts);
+  if ("error" in rt) return { error: rt.error };
+  // A fiscally sponsored project gives its sponsor's EIN instead (the sponsor is the IRS-listed charity).
+  if (isUS(f.country) && rt.route !== "fiscal_sponsor") {
     const ein = normalizeEin(f.tax_id);
     if (!ein) return { error: "US organizations: enter your EIN (9 digits, like 12-3456789)." };
     f.tax_id = `${ein.slice(0, 2)}-${ein.slice(2)}`;
   }
-  return { fields: f };
+  return { fields: { ...f, ...rt.fields } };
 }
 
 export async function ensureIndexes(db: Db, prefix = "") {
   const col = (n: string) => db.collection(prefix + n);
   await Promise.all([
-    col("users").createIndex({ email: 1 }, { unique: true }),
+    (async () => {
+      // Email is unique when present; wallet-only accounts have none (an older plain unique index is replaced).
+      const ix = await col("users").indexes().catch(() => [] as any[]);
+      const old = ix.find((i: any) => i.name === "email_1");
+      if (old && !old.partialFilterExpression) await col("users").dropIndex("email_1");
+      await col("users").createIndex({ email: 1 }, { name: "email_1", unique: true, partialFilterExpression: { email: { $type: "string" } } });
+    })(),
+    col("users").createIndex({ wallets: 1 }, { unique: true, partialFilterExpression: { wallets: { $exists: true } } }),
+    col("wallet_nonces").createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     col("sessions").createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     col("user_roles").createIndex({ user_id: 1, role: 1 }, { unique: true }),
     col("charity_applications").createIndex({ user_id: 1, created_at: -1 }),
@@ -213,9 +237,20 @@ export function createApp(cfg: Config) {
   const adminEmails = new Set((cfg.adminEmails ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean));
   /** Owner-designated admins get the role the first time they sign up or sign in. */
   async function grantConfiguredAdmin(u: User) {
-    if (!adminEmails.has(u.email)) return;
+    if (!u.email || !adminEmails.has(u.email)) return;
     await roles.updateOne({ user_id: u._id, role: "admin" }, { $setOnInsert: { user_id: u._id, role: "admin" } }, { upsert: true });
   }
+
+  /** Where the masthead's account link goes: the review desk, the charity or donor dashboard, or nowhere yet. */
+  async function homeOf(u: User, r: string[]) {
+    if (r.includes("admin")) return "/admin";
+    if (await apps.findOne({ user_id: u._id }, { projection: { _id: 1 } })) return "/dashboard";
+    if (await donors.findOne({ user_id: u._id }, { projection: { _id: 1 } })) return "/donor-dashboard";
+    const v = await apps.findOne({ "btc_vault.members.user_id": u._id }, { projection: { _id: 1 } });
+    if (v) return `/vault/${v._id}`;
+    return null;
+  }
+  const account = async (u: User) => { const r = await rolesOf(u._id); return publicUser(u, r, await homeOf(u, r)); };
 
   async function startSession(c: Context, userId: string) {
     const token = randomBytes(32).toString("base64url");
@@ -244,7 +279,7 @@ export function createApp(cfg: Config) {
     }
     await grantConfiguredAdmin(user);
     await startSession(c, user._id);
-    return c.json({ user: publicUser(user, await rolesOf(user._id)) });
+    return c.json({ user: await account(user) });
   });
 
   app.post("/auth/signin", async (c) => {
@@ -252,11 +287,57 @@ export function createApp(cfg: Config) {
     const email = str(b.email, 255).toLowerCase();
     if (!authLimit(`in:${ip(c)}`) || !authLimit(`in:${email}`)) return c.json({ error: "Too many attempts. Try again in a few minutes." }, 429);
     const user = await users.findOne({ email });
-    const ok = user && typeof b.password === "string" && (await Bun.password.verify(b.password, user.password_hash));
+    const ok = user && user.password_hash && typeof b.password === "string" && (await Bun.password.verify(b.password, user.password_hash));
     if (!ok) return c.json({ error: "Invalid login credentials" }, 401);
     await grantConfiguredAdmin(user);
     await startSession(c, user._id);
-    return c.json({ user: publicUser(user, await rolesOf(user._id)) });
+    return c.json({ user: await account(user) });
+  });
+
+  // ---- sign in with a wallet (thirdweb: email, Google, passkey or any wallet). The server issues a one-time message,
+  // the wallet signs it, and the signature is checked here (EOAs, and smart accounts through ERC-1271/6492).
+  const nonces = db.collection<{ _id: string; address: string; message: string; expires_at: Date }>(p + "wallet_nonces");
+  const walletMessage = (address: string, nonce: string, issued: Date) =>
+    `Sign in to Crypto 4 A Cause\n\nThis signature only proves you hold this wallet. It does not send a transaction or cost anything.\n\nWallet: ${address}\nNonce: ${nonce}\nIssued: ${issued.toISOString()}`;
+  const checkSignature = cfg.verifyWalletSignature ?? (async (address: string, message: string, signature: string) => {
+    if ((await signerOf(message, signature)) === address.toLowerCase()) return true;
+    return arbitrumClient().verifyMessage({ address: address as Hex, message, signature: signature as Hex }).catch(() => false);
+  });
+
+  app.post("/auth/wallet/message", async (c) => {
+    const b = await body(c);
+    if (!isWallet(b.address)) return c.json({ error: "address must be a 0x address" }, 400);
+    if (!authLimit(`wm:${ip(c)}`)) return c.json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+    const nonce = randomBytes(16).toString("hex"), issued = new Date();
+    const message = walletMessage(b.address, nonce, issued);
+    await nonces.insertOne({ _id: nonce, address: b.address.toLowerCase(), message, expires_at: new Date(issued.getTime() + 10 * 60_000) });
+    return c.json({ nonce, message });
+  });
+
+  // Sign in (or create a wallet account), or, when already signed in and link is true, add the wallet to this account.
+  app.post("/auth/wallet", async (c) => {
+    const b = await body(c);
+    if (!isWallet(b.address) || typeof b.nonce !== "string" || typeof b.signature !== "string") return c.json({ error: "address, nonce and signature are required" }, 400);
+    if (!authLimit(`w:${ip(c)}`)) return c.json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+    const address = b.address.toLowerCase();
+    const n = await nonces.findOneAndDelete({ _id: str(b.nonce, 64), address });
+    if (!n || n.expires_at < new Date()) return c.json({ error: "That sign-in request expired. Try again." }, 400);
+    if (!(await checkSignature(address, n.message, b.signature))) return c.json({ error: "The signature doesn't match this wallet." }, 401);
+    const owner = await users.findOne({ wallets: address });
+    const me = c.get("user");
+    if (b.link) {
+      if (!me) return c.json({ error: "Sign in first" }, 401);
+      if (owner && owner._id !== me._id) return c.json({ error: "This wallet already signs in to another account." }, 409);
+      await users.updateOne({ _id: me._id }, { $addToSet: { wallets: address } });
+      return c.json({ user: await account((await users.findOne({ _id: me._id }))!) });
+    }
+    let user = owner;
+    if (!user) {
+      user = { _id: randomUUID(), contact_name: "", wallets: [address], created_at: new Date() };
+      await users.insertOne(user);
+    }
+    await startSession(c, user._id);
+    return c.json({ user: await account(user) });
   });
 
   app.post("/auth/signout", async (c) => {
@@ -268,24 +349,39 @@ export function createApp(cfg: Config) {
 
   app.get("/auth/me", async (c) => {
     const u = c.get("user");
-    return c.json({ user: u ? publicUser(u, await rolesOf(u._id)) : null });
+    return c.json({ user: u ? await account(u) : null });
   });
 
   // ---- public reads (no personal data)
-  const PUBLIC_CHARITY = { _id: 1, organization_name: 1, category: 1, mission_statement: 1, wallet_address: 1, website: 1, btc_payout: 1 };
+  const PUBLIC_CHARITY = { _id: 1, organization_name: 1, category: 1, mission_statement: 1, wallet_address: 1, website: 1, btc_payout: 1, country: 1, tax_id: 1, route: 1, route_expires_at: 1, "group_exemption.central_name": 1, "fiscal_sponsor.sponsor_name": 1 };
   // Whether a charity takes Bitcoin into its own vault (the key itself is never public).
-  const publicCharity = (a: any) => { const { btc_vault, ...rest } = out(a); return { ...rest, btc_vault: !!btc_vault?.xpub }; };
+  // How each charity was verified is shown to donors as one line (charityRoutes.publicRoute); the route's own fields stay private.
+  const publicCharity = (a: any) => {
+    const { btc_vault, group_exemption: _g, fiscal_sponsor: _f, route: _r, route_expires_at: _e, country: _c, tax_id: _t, ...rest } = out(a);
+    const ein = normalizeEin(a.tax_id);
+    return { ...rest, btc_vault: !!btc_vault?.xpub, verified_by: publicRoute(a, !!ein && !!irs(ein)) };
+  };
+  // Our own test listings (named "… (internal test)") stay out of public lists and figures. A page asks for them only
+  // when it needs one by name: a donation link that points at it, or a donor's own past gifts.
+  const TEST_LISTING = /\(internal test\)/i;
+  const approved = (withTests: boolean) => (withTests ? { status: "approved" } : { status: "approved", organization_name: { $not: TEST_LISTING } });
   app.get("/charities", async (c) => {
     const limit = Math.min(Math.max(Number(c.req.query("limit")) || 500, 1), 500);
-    const rows = await apps.find({ status: "approved" }, { projection: { ...PUBLIC_CHARITY, "btc_vault.xpub": 1 } }).sort({ created_at: -1 }).limit(limit).toArray();
+    const rows = await apps.find(approved(c.req.query("include") === "tests"), { projection: { ...PUBLIC_CHARITY, "btc_vault.xpub": 1 } }).sort({ created_at: -1 }).limit(limit).toArray();
     return c.json(rows.map(publicCharity));
   });
 
+  // What the apply form offers: the church route opens only when the server enables it.
+  app.get("/apply-options", (c) => c.json({ church_route_open: !!cfg.churchRoute }));
+
   app.get("/stats", async (c) => {
+    // Gifts to our own test listings aren't counted either.
+    const tests = await apps.distinct("_id", { organization_name: TEST_LISTING });
+    const real = { status: "confirmed", charity_application_id: { $nin: tests } };
     const [charities, donationsConfirmed, usdc] = await Promise.all([
-      apps.countDocuments({ status: "approved" }),
-      donations.countDocuments({ status: "confirmed" }),
-      donations.aggregate([{ $match: { status: "confirmed", token_address: { $in: USDC_ADDRESSES }, claim_state: { $nin: ["waiting", "reclaimed"] } } }, { $group: { _id: null, total: { $sum: "$amount" } } }]).toArray(),
+      apps.countDocuments(approved(false)),
+      donations.countDocuments(real),
+      donations.aggregate([{ $match: { ...real, token_address: { $in: USDC_ADDRESSES }, claim_state: { $nin: ["waiting", "reclaimed"] } } }, { $group: { _id: null, total: { $sum: "$amount" } } }]).toArray(),
     ]);
     // Only USDC has a fixed dollar value, so "granted" counts confirmed USDC donations the charity has received:
     // a gift still waiting to be claimed, or taken back by its donor, isn't granted.
@@ -322,7 +418,7 @@ export function createApp(cfg: Config) {
   app.post("/applications", signedIn, async (c) => {
     const b = await body(c);
     if (b.agreement_version !== AGREEMENT_VERSION) return c.json({ error: "Please accept the current Charity Listing Agreement" }, 400);
-    const r = applicationFields(b);
+    const r = applicationFields(b, { churchRoute: !!cfg.churchRoute });
     if ("error" in r) return c.json({ error: r.error }, 400);
     const now = new Date();
     const doc = {
@@ -338,12 +434,22 @@ export function createApp(cfg: Config) {
     const a = await apps.findOne({ _id: c.req.param("id"), user_id: c.get("user")!._id });
     if (!a) return c.json({ error: "Application not found" }, 404);
     if (a.status !== "pending" && a.status !== "under_review") return c.json({ error: "This application has already been processed and cannot be edited." }, 409);
-    const r = applicationFields(await body(c));
+    const b = await body(c);
+    // An edit that doesn't mention the route (an older form) keeps the route and its details as they are.
+    if (b.route === undefined) Object.assign(b, { route: routeOf(a), group_exemption: (a as any).group_exemption, fiscal_sponsor: (a as any).fiscal_sponsor, church: (a as any).church });
+    const r = applicationFields(b, { churchRoute: !!cfg.churchRoute || routeOf(a) === "church" });
     if ("error" in r) return c.json({ error: r.error }, 400);
     // The payout wallet was proven by signature for this application; a different one needs a new application.
     if (r.fields.wallet_address.toLowerCase() !== a.wallet_address.toLowerCase()) return c.json({ error: "The payout wallet can't be changed here. Submit a new application for a different wallet." }, 400);
-    const { wallet_address: _w, ...fields } = r.fields;
-    await apps.updateOne({ _id: a._id, status: a.status }, { $set: { ...fields, updated_at: new Date() } });
+    const { wallet_address: _w, ...fields } = r.fields as any;
+    // A reviewer's route confirmation (and the officer's church statement) belongs to the route details they saw:
+    // changing the route, the denomination, the sponsor or the church details clears them.
+    const routeKey = (x: any) => JSON.stringify([routeOf(x), x.group_exemption ?? null, x.fiscal_sponsor ?? null,
+      x.church ? { kind: x.church.kind, worship_address: x.church.worship_address, service_schedule: x.church.service_schedule, affiliated_church: x.church.affiliated_church } : null]);
+    const unset: Record<string, ""> = {};
+    if (routeKey(fields) !== routeKey(a)) unset.route_review = "";
+    else if (fields.church && (a as any).church?.statement) fields.church = { ...fields.church, statement: (a as any).church.statement };
+    await apps.updateOne({ _id: a._id, status: a.status }, { $set: { ...fields, updated_at: new Date() }, ...(Object.keys(unset).length ? { $unset: unset } : {}) });
     return c.json({ ok: true });
   });
 
@@ -375,7 +481,7 @@ export function createApp(cfg: Config) {
   const checksFor = async (a: any) => {
     const v = await verificationOf(a._id);
     const tax = taxCheck(a, irs);
-    const checks = charityChecks(a, v, tax);
+    const checks = charityChecks(a, v, tax, routeChecks(a, irs));
     return { checks, blockers: blockers(checks), tax, verification: v };
   };
   const ownApp = async (c: Context<{ Variables: Vars }>) =>
@@ -520,19 +626,30 @@ export function createApp(cfg: Config) {
     if (a.btc_vault?.xpub && a.btc_vault.xpub !== b.xpub && await db.collection(p + "btc_orders").findOne({ charity_application_id: a._id, mode: "vault" } as any)) {
       return c.json({ error: "Your vault already has donation addresses, so its key can't be replaced." }, 409);
     }
-    await apps.updateOne({ _id: a._id }, { $set: { btc_vault: { xpub: b.xpub, fingerprint: b.fingerprint, set_at: new Date() }, updated_at: new Date() } });
+    // Setup can send the key's first locked (Face ID) copy along, so the vault never goes live without it.
+    let locked = null as ReturnType<typeof lockedKeyOf>;
+    if (b.key !== undefined && !(locked = lockedKeyOf(b.key))) return c.json({ error: "That locked key isn't valid." }, 400);
+    const first = locked ? [{ ...locked, user_id: a.user_id, created_at: new Date() }] : [];
+    if (a.btc_vault?.xpub === b.xpub) {
+      if (locked) await apps.updateOne({ _id: a._id, "btc_vault.xpub": b.xpub, "btc_vault.keys.id": { $ne: locked.id } }, { $push: { "btc_vault.keys": first[0] } } as any);
+      return c.json({ ok: true });
+    }
+    // A new key: locked copies and backup people of the old one no longer apply.
+    await apps.updateOne({ _id: a._id }, { $set: { btc_vault: { xpub: b.xpub, fingerprint: b.fingerprint, set_at: new Date(), keys: first, members: [] }, updated_at: new Date() } });
+    await db.collection(p + "vault_invites").deleteMany({ application_id: a._id, accepted_at: null } as any);
     return c.json({ ok: true });
   });
   app.get("/applications/:id/btc-vault", signedIn, async (c) => {
-    const v: any = await viewableApp(c);
+    const v: any = (await viewableApp(c)) ?? (await vaultAccess(db, p, c.req.param("id"), c.get("user")!._id))?.app;
     const a: any = v?.status === "approved" ? v : null;
     if (!a) return c.json({ error: "Application not found" }, 404);
     if (!vaultOn()) return c.json({ enabled: false, set_up: !!a.btc_vault?.xpub });
     return c.json(await vaultStatus(db, p, a, cfg.vaultLookup, cfg.vaultTip));
   });
   const claimLimit = limiter(20, 60 * 60_000);
+  mountVaultKeys(app, { db, prefix: p, signedIn, body, vaultOn, limit: limiter(30, 15 * 60_000) });
   app.post("/applications/:id/btc-vault/claim", signedIn, async (c) => {
-    const a = await ownApproved(c);
+    const a = (await vaultAccess(db, p, c.req.param("id"), c.get("user")!._id))?.app;
     if (!a) return c.json({ error: "Application not found" }, 404);
     if (!claimLimit(`claim:${a._id}`)) return c.json({ error: "Too many claims. Try again later." }, 429);
     if (!vaultOn()) return c.json({ error: "Bitcoin vaults aren't available right now." }, 503);
@@ -645,6 +762,30 @@ export function createApp(cfg: Config) {
     return c.json(outRows);
   });
 
+  // Church route: an officer signs the church statement (its text: churchStatementItems in src/lib/routes.ts). Signing again renews it.
+  app.post("/applications/:id/church-statement", signedIn, async (c) => {
+    if (!cfg.churchRoute) return c.json({ error: "The church route isn't open yet." }, 409);
+    const a: any = await ownApp(c);
+    if (!a) return c.json({ error: "Application not found" }, 404);
+    if (routeOf(a) !== "church") return c.json({ error: "This application isn't on the church route." }, 409);
+    const r = churchStatement(await body(c), ip(c));
+    if ("error" in r) return c.json({ error: r.error }, 400);
+    await apps.updateOne({ _id: a._id }, { $set: { "church.statement": r.value, updated_at: new Date() } });
+    return c.json({ ok: true, version: CHURCH_STATEMENT_VERSION });
+  });
+
+  // What a reviewer checks for a route: a group exemption inclusion, a sponsorship agreement, or the church review
+  // (each of the IRS's characteristics of a church, marked yes or no, with the conclusion and counsel's sign-off).
+  app.get("/admin/church-criteria", adminOnly, (c) => c.json({ criteria: CHURCH_CRITERIA }));
+  app.post("/admin/applications/:id/route-review", adminOnly, async (c) => {
+    const a: any = await apps.findOne({ _id: c.req.param("id") });
+    if (!a) return c.json({ error: "Application not found" }, 404);
+    const r = routeReview(a, await body(c), c.get("user")!._id);
+    if ("error" in r) return c.json({ error: r.error }, 400);
+    await apps.updateOne({ _id: a._id }, { $set: { [`route_review.${r.kind}`]: r.value, updated_at: new Date() } });
+    return c.json({ ok: true, review: r.value });
+  });
+
   app.post("/admin/applications/:id/status", adminOnly, async (c) => {
     const b = await body(c);
     const status = b.status;
@@ -653,7 +794,12 @@ export function createApp(cfg: Config) {
     const current: any = await apps.findOne({ _id: id });
     if (!current) return c.json({ error: "Application not found" }, 404);
     let override: any = null;
+    let routeExpires: Date | null = null;
     if (status === "approved") {
+      if (routeOf(current) === "church") {
+        if (!cfg.churchRoute) return c.json({ error: "The church route isn't open yet, so church applications can't be approved." }, 409);
+        routeExpires = churchStatus(current).expiresAt;
+      }
       const { blockers: bl, checks } = await checksFor(current);
       if (bl.required.length) return c.json({ error: `Can't approve yet: ${bl.required.map((x) => x.label.toLowerCase()).join("; ")}.`, blockers: bl }, 409);
       if (bl.review.length) {
@@ -665,6 +811,7 @@ export function createApp(cfg: Config) {
     }
     const set: any = { status, updated_at: new Date(), reviewed_by: c.get("user")!._id };
     if (override) set.approval_override = override;
+    if (routeExpires) set.route_expires_at = routeExpires;
     if (typeof b.admin_notes === "string") set.admin_notes = str(b.admin_notes, 2000);
     await apps.updateOne({ _id: id }, { $set: set });
     // Bitcoin donations pay out on Base only to charities verified there; keep that list in step with approvals.

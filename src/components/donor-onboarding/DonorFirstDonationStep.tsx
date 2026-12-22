@@ -4,7 +4,7 @@ import { DonorOnboardingData } from "@/pages/DonorOnboarding";
 
 const LABELS: Record<string, string> = {
   education: "Education", health: "Health", healthcare: "Health", environment: "Environment", humanitarian: "Humanitarian",
-  animals: "Animals", arts_culture: "Arts & Culture", community: "Community", other: "Other",
+  animals: "Animals", arts_culture: "Arts & Culture", community: "Community", religious: "Religious", other: "Other",
 };
 
 interface DonorFirstDonationStepProps {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { z } from "zod";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
@@ -6,10 +6,60 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
+import { allowWalletAutoSign, useAuth, walletAutoSignOff } from "@/hooks/useAuth";
 import SitePage from "@/components/site/SitePage";
 import { Folio } from "@/components/site/editorial";
 import coats from "@/assets/photos/coats.webp";
+import { ConnectButton, useActiveAccount } from "thirdweb/react";
+import { SITE_WALLETS, arbitrumChain, thirdwebClient, thirdwebConfigured } from "@/lib/c4c";
+
+const bar = { width: "100%", height: 60, borderRadius: 0, background: "#2E4F3F", color: "#fff", fontSize: 17, fontWeight: 500, justifyContent: "space-between", padding: "0 28px" } as const;
+
+/** Sign in with thirdweb: connect (email, Google, passkey or a wallet), then sign one message. In-app wallets sign silently. */
+function WalletSignIn({ link = false }: { link?: boolean }) {
+  const account = useActiveAccount();
+  const { user, walletAuth } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const tried = useRef<string | null>(null);
+  // After a sign-out, a wallet thirdweb reconnects by itself must not sign straight back in: wait for a choice.
+  const [chosen, setChosen] = useState(0);
+  const linked = !!account && !!user?.wallets.includes(account.address.toLowerCase());
+  const go = async () => {
+    if (!account) return;
+    tried.current = account.address;
+    setBusy(true); setErr("");
+    const { error } = await walletAuth(account, link);
+    setBusy(false);
+    if (error) setErr(/reject|denied|cancel/i.test(error.message) ? "You closed the signature request. Sign to continue." : error.message);
+  };
+  // Sign automatically once per connected wallet: for in-app wallets there's nothing to click.
+  useEffect(() => {
+    if (account && tried.current !== account.address && (link ? !linked : !user) && !walletAutoSignOff()) void go();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.address, user?.id, chosen]);
+  if (!thirdwebConfigured) return <p className="m-0 text-[15px] text-ed-muted">Wallet sign-in is unavailable right now. Use your email and password below.</p>;
+  return (
+    <div className="space-y-4">
+      <ConnectButton client={thirdwebClient} chain={arbitrumChain} chains={[arbitrumChain]} wallets={SITE_WALLETS} theme="light"
+        onConnect={() => { allowWalletAutoSign(); tried.current = null; setChosen((n) => n + 1); }}
+        connectModal={{ title: "Sign in to Crypto 4 A Cause", size: "compact" }}
+        connectButton={{ label: link ? "Connect the wallet to link  →" : "Sign in with email, Google or a wallet  →", style: bar }}
+        detailsButton={{ style: { width: "100%", borderRadius: 0 } }} />
+      {account && !linked && (link || !user) && (
+        <div className="border-l-2 border-ed-brand pl-4 text-[15px] leading-[1.6] text-[#3A352F]">
+          {busy ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Confirming it’s you…</span> : (
+            <>
+              {err ? <span className="block text-destructive">{err}</span> : <span className="block">One signature proves the wallet is yours. It’s free and sends nothing.</span>}
+              <button type="button" onClick={() => void go()} className="mt-2 text-[15px] font-medium text-ed-brand underline underline-offset-4">{link ? "Sign to link this wallet →" : "Sign to continue →"}</button>
+            </>
+          )}
+        </div>
+      )}
+      {link && linked && <p className="m-0 font-editorial text-[20px] italic text-ed-brand">Linked. This wallet now signs in to this account.</p>}
+    </div>
+  );
+}
 
 const signInSchema = z.object({
   email: z.string().trim().email("Please enter a valid email"),
@@ -58,17 +108,27 @@ const Auth = () => {
   const [signInErrors, setSignInErrors] = useState<FieldErrors<SignInFormData>>({});
   const [signUpErrors, setSignUpErrors] = useState<FieldErrors<SignUpFormData>>({});
 
-  const { user, loading, signIn, signUp } = useAuth();
+  const { user, loading, signIn, signUp, signOut } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   const isFormDisabled = useMemo(() => loading || isSubmitting, [loading, isSubmitting]);
 
-  // Redirect if already logged in
+  // After signing in on this page, go to the account's home (review desk, charity or donor dashboard). Someone who
+  // arrives already signed in sees their account here instead of being sent away.
+  const wasSignedOut = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!loading && user) {
-      navigate("/dashboard");
+    if (loading) return;
+    if (wasSignedOut.current === null) { wasSignedOut.current = !user; return; }
+    if (user && wasSignedOut.current) {
+      wasSignedOut.current = false;
+      // A page that sent the visitor here to sign in (e.g. a vault invite) gets them back; only same-site paths.
+      const back = sessionStorage.getItem("c4c:return-to");
+      sessionStorage.removeItem("c4c:return-to");
+      if (back && back.startsWith("/") && !back.startsWith("//")) navigate(back);
+      else if (user.home) navigate(user.home);
     }
+    if (!user) wasSignedOut.current = true;
   }, [user, loading, navigate]);
 
   const handleSignInSubmit = async (e: React.FormEvent) => {
@@ -97,7 +157,6 @@ const Auth = () => {
     }
 
     toast({ title: "Welcome back!", description: "You've signed in successfully." });
-    navigate("/dashboard");
   };
 
   const handleSignUpSubmit = async (e: React.FormEvent) => {
@@ -123,10 +182,7 @@ const Auth = () => {
       return;
     }
 
-    toast({
-      title: "Account Created!",
-      description: "You can now sign in and start your charity application.",
-    });
+    toast({ title: "Account created", description: "You're signed in. List your charity or give to one." });
 
     setIsSignUp(false);
     setShowPassword(false);
@@ -161,14 +217,46 @@ const Auth = () => {
         </figure>
         <div className="flex items-center px-6 py-14 md:px-[13%] md:py-20">
           <div className="w-full max-w-[440px]">
-            <Folio>{isSignUp ? "New account" : "Sign in"}</Folio>
-            <h1 className="m-0 mt-4 font-editorial text-[52px] leading-[0.98] tracking-[-0.02em] md:text-[72px]">
-              {isSignUp ? "Create your account." : "Welcome back."}
-            </h1>
-            <p className="m-0 mt-4 mb-10 text-[17px] leading-[1.6] text-[#3A352F]">
-              {isSignUp ? "Sign up to list your charity and follow your application." : "Sign in to your charity or donor dashboard."}
+            {user ? (
+              <>
+                <Folio>Your account</Folio>
+                <h1 className="m-0 mt-4 font-editorial text-[52px] leading-[0.98] tracking-[-0.02em] md:text-[72px]">You’re signed in.</h1>
+                <p className="m-0 mt-4 break-all text-[16px] text-[#3A352F]">{user.email ?? user.wallets[0]}</p>
+                <div className="mt-8 border-t border-ed-ink">
+                  {user.home ? (
+                    <Link to={user.home} className="block border-b border-ed-line py-4 font-editorial text-[26px] text-ed-ink no-underline hover:text-ed-brand">
+                      {user.home === "/admin" ? "Go to the review desk" : "Go to your dashboard"} →
+                    </Link>
+                  ) : (
+                    <>
+                      <Link to="/apply" className="block border-b border-ed-line py-4 font-editorial text-[26px] text-ed-ink no-underline hover:text-ed-brand">List a charity →</Link>
+                      <Link to="/donate" className="block border-b border-ed-line py-4 font-editorial text-[26px] text-ed-ink no-underline hover:text-ed-brand">Give to a charity →</Link>
+                    </>
+                  )}
+                </div>
+                {user.wallets.length === 0 ? (
+                  <div className="mt-10">
+                    <p className="m-0 text-[11px] font-medium uppercase tracking-[0.14em] text-ed-muted">Sign in with a wallet next time</p>
+                    <p className="m-0 mb-4 mt-2 text-[15px] leading-[1.6] text-ed-muted">Link a thirdweb wallet (email, Google, passkey or your own) and it will sign in to this account.</p>
+                    <WalletSignIn link />
+                  </div>
+                ) : (
+                  <p className="m-0 mt-8 break-all text-[14px] text-ed-muted">Signs in with {user.wallets.join(", ")}</p>
+                )}
+                <button type="button" onClick={() => void signOut()} className="mt-8 text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink underline underline-offset-[6px]">Sign out</button>
+              </>
+            ) : (
+            <>
+            <Folio>Sign in</Folio>
+            <h1 className="m-0 mt-4 font-editorial text-[52px] leading-[0.98] tracking-[-0.02em] md:text-[72px]">Welcome.</h1>
+            <p className="m-0 mt-4 mb-8 text-[17px] leading-[1.6] text-[#3A352F]">
+              Sign in with your email, Google, a passkey or a wallet. New here? The same button makes your account.
             </p>
+            <WalletSignIn />
 
+            <details className="mt-10 border-t border-ed-line pt-5" open={isSignUp || undefined}>
+              <summary className="cursor-pointer list-none text-[15px] text-ed-ink underline decoration-ed-line underline-offset-4">Or use an email and password</summary>
+              <div className="mt-6">
             {isSignUp ? (
               <form onSubmit={handleSignUpSubmit} className="space-y-7" noValidate>
                 <div className="space-y-2">
@@ -338,6 +426,10 @@ const Auth = () => {
                 {isSignUp ? "Already have an account? Sign in" : "New here? Create an account"}
               </button>
             </div>
+              </div>
+            </details>
+            </>
+            )}
           </div>
         </div>
       </section>

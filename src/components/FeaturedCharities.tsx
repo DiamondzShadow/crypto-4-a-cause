@@ -4,10 +4,11 @@ import { api } from "@/lib/api";
 import { smallCaps } from "@/components/site/SiteHeader";
 import { ArrowLink } from "@/components/site/editorial";
 import { Section, SectionHead } from "@/components/home/ui";
+import VerifiedBy from "@/components/VerifiedBy";
 
 const LABELS: Record<string, string> = {
   education: "Education", health: "Health", environment: "Environment", humanitarian: "Humanitarian",
-  animals: "Animals", arts_culture: "Arts & Culture", community: "Community", other: "Other",
+  animals: "Animals", arts_culture: "Arts & Culture", community: "Community", religious: "Religious", other: "Other",
 };
 
 /** The live directory on the homepage, set as a ruled index: approved charities only, newest first. */
@@ -42,7 +43,10 @@ const FeaturedCharities = () => {
                 <p className={`m-0 ${smallCaps} text-ed-muted`}>{LABELS[c.category] ?? c.category}</p>
                 <h3 className="m-0 mt-1 font-editorial text-[34px] leading-[1.05]">{c.organization_name}</h3>
               </div>
-              <p className="m-0 line-clamp-3 max-w-[520px] text-[16px] leading-[1.65] text-[#3A352F]">{c.mission_statement}</p>
+              <div>
+                <p className="m-0 line-clamp-3 max-w-[520px] text-[16px] leading-[1.65] text-[#3A352F]">{c.mission_statement}</p>
+                <VerifiedBy charity={c} />
+              </div>
               <Link to={`/donate?charity=${encodeURIComponent(c.id)}`} className="text-[16px] font-medium text-ed-brand underline decoration-1 underline-offset-[5px]">Give →</Link>
             </li>
           ))}

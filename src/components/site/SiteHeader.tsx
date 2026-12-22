@@ -31,12 +31,18 @@ export const btnGhost = "inline-flex items-center justify-center gap-2 border bo
 /** The site masthead. `right` replaces the account link (e.g. a wallet button). `light` sets it over a photograph. */
 const SiteHeader = ({ right, light = false }: { right?: React.ReactNode; light?: boolean }) => {
   const [open, setOpen] = useState(false);
-  const { user, loading } = useAuth();
+  const { user, loading, signOut } = useAuth();
+  const homeLabel = !user ? "Sign in" : user.home === "/admin" ? "Review desk" : user.home ? "Dashboard" : "Account";
+  const homeTo = !user ? "/auth" : user.home ?? "/auth";
   const tone = light ? "text-white" : "text-ed-ink";
   const link = ({ isActive }: { isActive: boolean }) =>
     `${smallCaps} no-underline ${tone} ${isActive ? "underline decoration-1 underline-offset-[6px]" : "hover:underline hover:decoration-1 hover:underline-offset-[6px]"}`;
+  const out = <button type="button" onClick={() => void signOut()} className={`${smallCaps} ${tone} opacity-70 hover:opacity-100`}>Sign out</button>;
   const account = right ?? (!loading && (
-    <NavLink to={user ? "/dashboard" : "/auth"} className={link}>{user ? "Dashboard" : "Sign in"}</NavLink>
+    <span className="flex items-center gap-9">
+      <NavLink to={homeTo} className={link}>{homeLabel}</NavLink>
+      {user && out}
+    </span>
   ));
   return (
     <header className={light ? "absolute inset-x-0 top-0 z-50" : "relative z-50 bg-ed-bg"}>
@@ -68,7 +74,7 @@ const SiteHeader = ({ right, light = false }: { right?: React.ReactNode; light?:
                 {n.label}
               </NavLink>
             ))}
-            <div className="mt-4">{right ?? (!loading && <Link to={user ? "/dashboard" : "/auth"} className="font-editorial text-[24px] text-ed-ink">{user ? "Dashboard" : "Sign in"}</Link>)}</div>
+            <div className="mt-4 flex items-baseline justify-between">{right ?? (!loading && <Link to={homeTo} onClick={() => setOpen(false)} className="font-editorial text-[24px] text-ed-ink">{homeLabel}</Link>)}{!right && user && <button type="button" onClick={() => { setOpen(false); void signOut(); }} className={`${smallCaps} text-ed-ink`}>Sign out</button>}</div>
           </nav>
         )}
       </div>

@@ -6,9 +6,10 @@ import type { Db } from "mongodb";
 import { randomUUID } from "node:crypto";
 
 export type AlertKind =
-  | "donation_received" | "vault_claimable" | "vault_claim_sent" | "vault_claim_reminder"
+  | "donation_received" | "vault_claimable" | "vault_claim_sent" | "vault_claim_reminder" | "vault_member_joined"
   | "usdc_claim_reminder" | "usdc_reclaim_warning" | "usdc_claimed"
-  | "application_approved" | "application_rejected" | "wallet_change_approved" | "wallet_change_refused";
+  | "application_approved" | "application_rejected" | "wallet_change_approved" | "wallet_change_refused"
+  | "church_renewal_due" | "church_renewal_lapsed";
 
 export type Alert = {
   _id: string; user_id: string; application_id: string; kind: AlertKind; title: string; body: string; link: string | null;

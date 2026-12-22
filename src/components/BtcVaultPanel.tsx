@@ -1,10 +1,12 @@
 // A charity's Bitcoin vault on its dashboard: set it up (12 words made in this browser), see what's waiting, claim
 // it to any Bitcoin address, and the way to move it alone after a year.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Loader2, ShieldCheck, Vault } from "lucide-react";
 import { api } from "@/lib/api";
-import { MIN_CLAIM_SATS, VAULT_CSV_BLOCKS, buildClaim, buildRecovery, isBitcoinAddress, newWords, vaultAccount, wordsValid, type VaultStatus } from "@/lib/btcVault";
+import { FEE_FROM_SATS, VAULT_CSV_BLOCKS, buildClaim, buildRecovery, isBitcoinAddress, newWords, vaultAccount, type VaultStatus } from "@/lib/btcVault";
+import { PasskeyLockUnsupported, deviceLabel, lockWithNewPasskey, passkeyLockSupport } from "@/lib/vaultKeyLock";
+import { KeysPanel, UnlockWords, primaryBtn, usePasskeyOwner, useVaultKeys } from "@/components/VaultKeys";
 
 const btcText = (sats: number) => (sats / 1e8).toFixed(8).replace(/\.?0+$/, "") || "0";
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -37,10 +39,29 @@ const WordsInput = ({ value, onChange, id }: { value: string; onChange: (v: stri
 );
 
 /** First-time setup: make 12 words, have them written down and checked, then send only the public key. */
-function VaultSetup({ applicationId, onDone }: { applicationId: string; onDone: () => void }) {
+function VaultSetup({ applicationId, organization, onDone }: { applicationId: string; organization: string; onDone: () => void }) {
   const words = useMemo(() => newWords(), []);
   const list = words.split(" ");
   const [step, setStep] = useState<"intro" | "write" | "check">("intro");
+  const who = usePasskeyOwner(organization);
+  const [passkeys, setPasskeys] = useState<boolean | undefined>(undefined);
+  useEffect(() => { void passkeyLockSupport().then(setPasskeys); }, []);
+  // Face ID: lock the words to a new passkey first, then save the vault's public key and the locked copy.
+  const protect = async () => {
+    setErr(""); setBusy(true);
+    try {
+      const locked = await lockWithNewPasskey(words, who, deviceLabel());
+      const { xpub, fingerprint } = vaultAccount(words);
+      // One request: the vault goes live only together with its Face ID copy.
+      await api.setVault(applicationId, { xpub, fingerprint, key: locked });
+      onDone();
+    } catch (e) {
+      if (e instanceof PasskeyLockUnsupported) { setPasskeys(false); setErr("Face ID locking isn't available in this browser, so write down your 12 words instead."); setStep("write"); }
+      else setErr(/NotAllowedError|abort|cancel/i.test(String((e as Error)?.name) + errText(e)) ? "Face ID was canceled. Try again, or write down your 12 words instead." : errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const [w3, setW3] = useState("");
   const [w9, setW9] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,14 +86,20 @@ function VaultSetup({ applicationId, onDone }: { applicationId: string; onDone: 
         <p className="m-0">
           Your Bitcoin vault lets donors give Bitcoin from any wallet, exchange or app, including Cash App and Coinbase, in any amount and with no
           time limit. Each gift lands in an address that your organization and Crypto 4 A Cause hold together. You claim it to your own wallet or
-          account whenever you like, and the 2.5% platform fee is taken at that moment.
+          account whenever you like, and the 2.5% platform fee is taken at that moment (claims under {btcText(FEE_FROM_SATS)} BTC pay none).
         </p>
         <p className="m-0">
-          Setting up makes 12 words in this browser. They are your vault's key: we never see them and can't restore them. With them, and after a year
-          even without us, only you can move your Bitcoin.
+          Setting up makes your vault's key in this browser and locks it to your face, fingerprint or device PIN. We keep only the locked copy,
+          which we can't open. Claiming is then one tap. You can also write the key down as 12 words, and add a backup person afterward.
         </p>
-        <button type="button" onClick={() => setStep("write")} className="self-start rounded-none bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">
-          Set up my Bitcoin vault
+        {passkeys !== false && (
+          <button type="button" disabled={busy} onClick={() => void protect()} className={primaryBtn}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Protect with Face ID  →
+          </button>
+        )}
+        {err && <p className="m-0 text-sm text-destructive" role="alert">{err}</p>}
+        <button type="button" onClick={() => setStep("write")} className={passkeys === false ? primaryBtn : "self-start text-sm font-medium text-ed-brand underline-offset-4 hover:underline"}>
+          {passkeys === false ? "Set up with 12 words  →" : "Write down 12 words instead"}
         </button>
       </div>
     );
@@ -80,6 +107,7 @@ function VaultSetup({ applicationId, onDone }: { applicationId: string; onDone: 
   if (step === "write") {
     return (
       <div className="flex flex-col gap-3">
+        {err && <p className="m-0 text-sm text-destructive" role="alert">{err}</p>}
         <p className="m-0 text-sm font-semibold text-card-foreground">Write these 12 words down, in order, on paper. Keep them somewhere safe.</p>
         <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0">
           {list.map((w, i) => (
@@ -120,25 +148,26 @@ function VaultSetup({ applicationId, onDone }: { applicationId: string; onDone: 
   );
 }
 
-/** Claim every confirmed coin to an address the charity chooses. */
+/** Claim every confirmed coin to an address the charity chooses: unlock the key here, check the amounts, send. */
 function ClaimForm({ applicationId, status, onClaimed }: { applicationId: string; status: VaultStatus; onClaimed: () => void }) {
+  const keys = useVaultKeys(applicationId);
   const [to, setTo] = useState("");
   const [words, setWords] = useState("");
   const [rate, setRate] = useState(String(status.fee_rate ?? 2));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [sent, setSent] = useState<{ txid: string; amount: number } | null>(null);
-  const preview = useMemo(() => {
-    if (!wordsValid(words) || !isBitcoinAddress(to)) return null;
-    try { return buildClaim(words, status, to, Number(rate)).summary; } catch (e) { return { error: errText(e) }; }
+  const built = useMemo(() => {
+    if (!words || !isBitcoinAddress(to)) return null;
+    try { return buildClaim(words, status, to, Number(rate)); } catch (e) { return { error: errText(e) }; }
   }, [words, to, rate, status]);
   const claim = async () => {
+    if (!built || "error" in built) return;
     setErr("");
     setBusy(true);
     try {
-      const { body, summary } = buildClaim(words, status, to, Number(rate));
-      const r = await api.claimVault(applicationId, body);
-      setSent({ txid: r.txid, amount: summary.amount });
+      const r = await api.claimVault(applicationId, built.body);
+      setSent({ txid: r.txid, amount: built.summary.amount });
       setWords("");
       onClaimed();
     } catch (e) {
@@ -157,36 +186,36 @@ function ClaimForm({ applicationId, status, onClaimed }: { applicationId: string
       </p>
     );
   }
+  const preview = built && !("error" in built) ? built.summary : null;
   return (
     <div className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm text-card-foreground">
         Send to (your own Bitcoin wallet, or your exchange account's Bitcoin deposit address)
         <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="bc1…" autoComplete="off" spellCheck={false} className="h-10 rounded-none border border-border bg-transparent px-3 font-mono text-sm outline-none focus:border-accent" />
       </label>
-      <label className="flex flex-col gap-1 text-sm text-card-foreground" htmlFor="vault-words-claim">
-        Your 12 words (used in this browser to sign; never sent)
-      </label>
-      <WordsInput id="vault-words-claim" value={words} onChange={setWords} />
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         Network fee rate (sat/vB)
         <input value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" className="h-8 w-20 rounded-none border border-border bg-transparent px-2 text-sm text-card-foreground outline-none focus:border-accent" />
       </label>
-      {preview && "error" in preview && <p className="m-0 text-sm text-destructive">{preview.error}</p>}
-      {preview && !("error" in preview) && (
+      {!words && (isBitcoinAddress(to)
+        ? <UnlockWords status={status} keys={keys.data?.mine ?? []} action="Unlock to claim" onWords={setWords} />
+        : <p className="m-0 text-xs text-muted-foreground">Enter the address first; then unlock your key to see the exact amounts.</p>)}
+      {built && "error" in built && <p className="m-0 text-sm text-destructive">{built.error}</p>}
+      {preview && (
         <p className="m-0 border-y border-ed-line bg-transparent p-3 text-sm text-card-foreground">
-          Claiming {btcText(preview.total)} BTC: <b>{btcText(preview.amount)} BTC to you</b>, {btcText(preview.fee)} BTC platform fee (2.5%),{" "}
+          Claiming {btcText(preview.total)} BTC: <b>{btcText(preview.amount)} BTC to you</b>, {preview.fee ? <>{btcText(preview.fee)} BTC platform fee (2.5%),</> : <>no platform fee (under {btcText(FEE_FROM_SATS)} BTC),</>}{" "}
           {preview.minerFee.toLocaleString("en-US")} sats network fee.
         </p>
       )}
       {err && <p className="m-0 text-sm text-destructive" role="alert">{err}</p>}
-      <button
-        type="button"
-        disabled={busy || !preview || "error" in preview}
-        onClick={() => void claim()}
-        className="inline-flex items-center gap-2 self-start rounded-none bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-      >
-        {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Claim my Bitcoin
-      </button>
+      {preview && (
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="button" disabled={busy} onClick={() => void claim()} className={primaryBtn}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Send {btcText(preview.amount)} BTC  →
+          </button>
+          <button type="button" onClick={() => setWords("")} className="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">Lock again</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -266,7 +295,7 @@ const BtcVaultPanel = ({ application }: { application: { id: string; organizatio
       {status.isLoading && <Loader2 className="h-5 w-5 animate-spin text-accent" aria-label="Loading" />}
       {status.error && <p className="m-0 text-sm text-destructive">{errText(status.error)}</p>}
       {s && !s.enabled && <p className="m-0 text-sm text-muted-foreground">Bitcoin vaults are being switched on. Check back soon.</p>}
-      {s?.enabled && !s.set_up && <VaultSetup applicationId={application.id} onDone={refresh} />}
+      {s?.enabled && !s.set_up && <VaultSetup applicationId={application.id} organization={application.organization_name} onDone={refresh} />}
       {s?.enabled && s.set_up && (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
@@ -279,17 +308,16 @@ const BtcVaultPanel = ({ application }: { application: { id: string; organizatio
               <p className="mt-1 font-editorial text-[36px] leading-[1.05] tracking-tight text-card-foreground">{btcText(s.pending_sats ?? 0)} BTC</p>
             </div>
           </div>
-          {(s.claimable_sats ?? 0) >= MIN_CLAIM_SATS ? (
+          {(s.claimable_sats ?? 0) > 0 ? (
             <ClaimForm applicationId={application.id} status={s} onClaimed={refresh} />
           ) : (
-            <p className="m-0 text-sm text-muted-foreground">
-              Claims start at {btcText(MIN_CLAIM_SATS)} BTC, so the platform fee can be paid as its own Bitcoin output.
-            </p>
+            <p className="m-0 text-sm text-muted-foreground">Bitcoin you can claim appears here once its gift confirms.</p>
           )}
           <p className="m-0 flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            Crypto 4 A Cause holds one of the two keys and signs only claims that pay the 2.5% fee. It can't move your Bitcoin on its own.
+            Crypto 4 A Cause holds one of the two keys and signs only claims that pay the 2.5% fee (none under {btcText(FEE_FROM_SATS)} BTC). It can't move your Bitcoin on its own.
           </p>
+          <KeysPanel applicationId={application.id} organization={application.organization_name} status={s} />
           <Recovery status={s} />
         </div>
       )}

@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import Index from "./pages/Index";
 
@@ -13,9 +13,11 @@ import Index from "./pages/Index";
 const ThirdwebProvider = lazy(() =>
   import("thirdweb/react").then((m) => ({ default: m.ThirdwebProvider })),
 );
+const WalletSessionBridge = lazy(() => import("@/components/WalletSessionBridge"));
 const WalletPages = () => (
   <Suspense fallback={<div className="min-h-screen bg-ed-bg" />}>
     <ThirdwebProvider>
+      <WalletSessionBridge />
       <Outlet />
     </ThirdwebProvider>
   </Suspense>
@@ -36,6 +38,8 @@ const AdminGifts = lazy(() => import("./pages/admin/AdminLists").then((m) => ({ 
 const AdminBitcoin = lazy(() => import("./pages/admin/AdminLists").then((m) => ({ default: m.AdminBitcoin })));
 const AdminWalletChanges = lazy(() => import("./pages/admin/AdminLists").then((m) => ({ default: m.AdminWalletChanges })));
 const Lock = lazy(() => import("./pages/Lock"));
+const VaultInvite = lazy(() => import("./pages/VaultInvite"));
+const VaultMember = lazy(() => import("./pages/VaultMember"));
 const Founders = lazy(() => import("./pages/Founders"));
 const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -52,7 +56,9 @@ const App = () => (
               <Suspense fallback={null}>
                 <Routes>
                   <Route path="/" element={<Index />} />
+                  <Route path="/preview/onyx" element={<Navigate to="/" replace />} />
                   <Route element={<WalletPages />}>
+                    <Route path="/auth" element={<Auth />} />
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/dashboard/wallet" element={<CharityWalletPage />} />
                     <Route path="/admin/as/:id" element={<Dashboard />} />
@@ -63,8 +69,9 @@ const App = () => (
                     <Route path="/govern" element={<Govern />} />
                     <Route path="/lock" element={<Lock />} />
                     <Route path="/founders" element={<Founders />} />
+                    <Route path="/vault-invite/:id" element={<VaultInvite />} />
+                    <Route path="/vault/:id" element={<VaultMember />} />
                   </Route>
-                  <Route path="/auth" element={<Auth />} />
                   <Route path="/application/:id/edit" element={<EditApplication />} />
                   <Route path="/donor-onboarding" element={<DonorOnboarding />} />
                   <Route path="/admin" element={<AdminDesk />} />

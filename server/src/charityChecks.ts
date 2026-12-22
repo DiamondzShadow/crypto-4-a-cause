@@ -9,6 +9,7 @@
 // Advisory (shown, never blocking): the contact email is on the organization's own domain, not free webmail, so the
 // login (and a wallet made in the portal with it) belongs to the organization rather than one person.
 import { isUS, lookupEin, normalizeEin, type IrsRecord } from "./irs";
+import { routeOf, type RouteCheck } from "./charityRoutes";
 
 const STOP = new Set(["inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation", "co", "company", "the", "of", "and", "a", "an", "pbc", "nfp", "npo"]);
 const tokens = (s: string) =>
@@ -62,14 +63,17 @@ export interface Verification { wallet_verified?: boolean; kyb_status?: string; 
 
 export interface Check { key: string; ok: boolean; kind: "required" | "review" | "advice"; label: string; detail?: string }
 
-/** Every check for an application, in the order a charity works through them. */
-export function charityChecks(app: any, v: Verification | null, tax: TaxCheck): Check[] {
+/** Every check for an application, in the order a charity works through them. `route` holds the checks a route
+ * other than irs_listed uses in place of the applicant's own IRS listing (charityRoutes.routeChecks). */
+export function charityChecks(app: any, v: Verification | null, tax: TaxCheck, route: RouteCheck[] = []): Check[] {
   const out: Check[] = [];
   out.push({ key: "wallet", kind: "required", ok: !!v?.wallet_verified, label: "Payout wallet proven by signature", detail: v?.wallet_verified ? undefined : "Sign with your payout wallet from your dashboard." });
   const kyb = v?.kyb_status ?? "none";
   out.push({ key: "kyb", kind: "required", ok: kyb === "verified", label: "Business verification (Sumsub)", detail: kyb === "verified" ? undefined : kyb === "rejected" ? "Sumsub rejected the verification. Contact us." : kyb === "pending" ? "Submitted; waiting for Sumsub's review." : "Not started." });
   if (tax.status === "non_us") {
     out.push({ key: "registry", kind: "review", ok: !!app.registry_confirmation, label: "Charity register entry confirmed by our reviewer", detail: app.registry_confirmation ? String(app.registry_confirmation.note ?? "") : "Our reviewer checks your country's charity register." });
+  } else if (routeOf(app) !== "irs_listed") {
+    out.push(...route);
   } else {
     const ok = tax.status === "irs_listed";
     const detail = tax.status === "irs_listed" ? `IRS lists EIN ${tax.ein} as ${tax.irs.name}, ${tax.irs.city} ${tax.irs.state} (${tax.irs.codes || "eligible"}).`

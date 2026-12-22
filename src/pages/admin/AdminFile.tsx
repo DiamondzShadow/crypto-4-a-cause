@@ -10,6 +10,11 @@ import { api, type CharityCheck } from "@/lib/api";
 import { ARBISCAN } from "@/lib/tokens";
 import { Folio, wrap } from "@/components/site/editorial";
 import { AdminShell, CATEGORY, caps, day } from "./shell";
+import RouteReview from "./RouteReview";
+
+const ROUTE_NAME: Record<string, string> = { irs_listed: "IRS-listed", group_exemption: "Group exemption", church: "Church, §508(c)(1)(A)", fiscal_sponsor: "Fiscal sponsor" };
+// Route confirmations are recorded in the route review below, not with a written override.
+const CONFIRMED_BELOW = new Set(["group_inclusion", "sponsor_agreement"]);
 
 const STATUS: Record<string, string> = { pending: "In review", under_review: "In review", approved: "Approved and listed", rejected: "Not approved" };
 const bar = "flex w-full items-center justify-between bg-ed-brand px-7 py-5 text-left text-[17px] font-medium text-white hover:bg-[#24402F] disabled:cursor-not-allowed disabled:opacity-50";
@@ -60,6 +65,12 @@ const File = () => {
     ["Website", a.website],
     ["Contact", a.contact_name],
     ["Email", [a.contact_email, a.contact_phone].filter(Boolean).join(" · ")],
+    ["Route", a.route && a.route !== "irs_listed" ? ROUTE_NAME[a.route] : null],
+    ["Denomination", a.group_exemption ? `${a.group_exemption.central_name} · EIN ${a.group_exemption.central_ein} · GEN ${a.group_exemption.gen}` : null],
+    ["Sponsor", a.fiscal_sponsor ? `${a.fiscal_sponsor.sponsor_name} · EIN ${a.fiscal_sponsor.sponsor_ein}` : null],
+    ["Church", a.church ? [a.church.kind === "integrated_auxiliary" ? `Auxiliary of ${a.church.affiliated_church}` : a.church.kind === "convention" ? "Convention of churches" : "Church", a.church.service_schedule, a.church.worship_address].filter(Boolean).join(" · ") : null],
+    ["Statement", a.church?.statement ? `Signed by ${a.church.statement.name}, ${a.church.statement.title}, ${day(a.church.statement.at)}` : null],
+    ["Listed until", a.route_expires_at ? day(a.route_expires_at) : null],
     ["Annual budget", a.annual_budget],
     ["Heard of us", a.how_heard_about_us],
   ];
@@ -80,7 +91,7 @@ const File = () => {
         </div>
       </section>
 
-      <section className={`${wrap} grid gap-14 py-16 md:grid-cols-12 md:gap-8`}>
+      <section className={`${wrap} grid gap-14 pb-4 pt-16 md:grid-cols-12 md:gap-8`}>
         {/* The record */}
         <div className="md:col-span-5">
           <p className={`m-0 border-t border-ed-ink pt-4 ${caps} text-ed-muted`}>The record</p>
@@ -113,7 +124,8 @@ const File = () => {
                   <span>
                     <span className="block font-editorial text-[24px] leading-tight">{c.label}</span>
                     {c.detail && <span className="mt-1 block text-[14px] leading-[1.5] text-ed-muted">{c.detail}</span>}
-                    {!c.ok && c.kind === "review" && <span className="mt-1 block text-[13px] text-[#8A5A14]">Your judgment: approve with a written reason if you’ve checked it yourself.</span>}
+                    {!c.ok && c.kind === "review" && <span className="mt-1 block text-[13px] text-[#8A5A14]">{CONFIRMED_BELOW.has(c.key) ? "Confirm it in the route review below." : "Your judgment: approve with a written reason if you’ve checked it yourself."}</span>}
+                    {!c.ok && c.kind === "required" && c.key === "church_review" && <span className="mt-1 block text-[13px] text-[#8A5A14]">Complete the church review below. A written reason can’t approve a church.</span>}
                     {c.kind === "advice" && <span className="mt-1 block text-[13px] text-ed-muted">Advice only.</span>}
                   </span>
                   <span className="font-editorial text-[26px]"><Mark c={c} /></span>
@@ -172,6 +184,9 @@ const File = () => {
             </div>
           )}
         </div>
+      </section>
+      <section className={`${wrap} pb-20 pt-10`}>
+        <RouteReview a={a} onDone={refresh} />
       </section>
     </>
   );
