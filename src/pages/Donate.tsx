@@ -4,12 +4,12 @@ import { ArrowLeft, ExternalLink, Loader2, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { api, type PublicCharity } from "@/lib/api";
-import { useActiveAccount, useActiveWalletChain, useSwitchActiveWalletChain } from "thirdweb/react";
-import { prepareContractCall, sendAndConfirmTransaction } from "thirdweb";
+import { BuyWidget, useActiveAccount, useActiveWallet, useActiveWalletChain, useSwitchActiveWalletChain } from "thirdweb/react";
+import { prepareContractCall, readContract, sendAndConfirmTransaction } from "thirdweb";
 import { allowance, approve, transfer } from "thirdweb/extensions/erc20";
-import { toUnits } from "thirdweb/utils";
-import { thirdwebConfigured, arbitrumChain, ARBITRUM_CHAIN_ID } from "@/lib/c4c";
-import { DONATION_ASSETS, getTokenContract, type DonationAsset } from "@/lib/tokens";
+import { toTokens, toUnits } from "thirdweb/utils";
+import { thirdwebClient, thirdwebConfigured, arbitrumChain, ARBITRUM_CHAIN_ID, SPONSOR_GAS_ARBITRUM } from "@/lib/c4c";
+import { DONATION_ASSETS, USDC_ADDRESS, getTokenContract, type DonationAsset } from "@/lib/tokens";
 import { CHARITY_CLAIMS, claimsContract, explorer, splitUsdc } from "@/lib/contracts";
 import SitePage from "@/components/site/SitePage";
 import { smallCaps } from "@/components/site/SiteHeader";
@@ -18,6 +18,8 @@ import volunteers from "@/assets/photos/volunteers.webp";
 import envelope from "@/assets/photos/envelope.webp";
 import WalletButton from "@/components/site/WalletButton";
 import DonateBtc from "@/components/donate/DonateBtc";
+import GiveWithFaceId from "@/components/donate/GiveWithFaceId";
+import { signUsdcPermit } from "@/lib/permit";
 import VerifiedBy from "@/components/VerifiedBy";
 import { savedBtcOrders, type SavedBtcOrder } from "@/lib/btcOrders";
 
@@ -53,7 +55,9 @@ const Donate = () => {
   const [charity, setCharity] = useState<PublicCharity | null>(null);
   const [asset, setAsset] = useState<DonationAsset>(DONATION_ASSETS[1] ?? DONATION_ASSETS[0]);
   const [amount, setAmount] = useState("100");
-  const [step, setStep] = useState<"idle" | "approving" | "sending">("idle");
+  const [step, setStep] = useState<"idle" | "signing" | "approving" | "sending">("idle");
+  const [usdcBal, setUsdcBal] = useState<bigint | null>(null);
+  const [buying, setBuying] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [btcMode, setBtcMode] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -63,9 +67,20 @@ const Donate = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const account = useActiveAccount();
+  const activeWallet = useActiveWallet();
   const chain = useActiveWalletChain();
   const switchChain = useSwitchActiveWalletChain();
   const onArbitrum = chain?.id === ARBITRUM_CHAIN_ID;
+  // The site's own wallet pays no gas when sponsorship is on (EIP-7702); other wallets pay their own.
+  const gasFree = SPONSOR_GAS_ARBITRUM && activeWallet?.id === "inApp";
+
+  // The donor's USDC on Arbitrum, so the page can offer a card top-up before the gift instead of failing at it.
+  const refreshUsdc = () => {
+    if (!account) { setUsdcBal(null); return; }
+    readContract({ contract: getTokenContract(USDC_ADDRESS), method: "function balanceOf(address) view returns (uint256)", params: [account.address] })
+      .then(setUsdcBal).catch(() => setUsdcBal(null));
+  };
+  useEffect(refreshUsdc, [account?.address]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // A link that names a charity (or a Bitcoin donation) may point at one of our test listings, which lists leave out.
@@ -140,17 +155,34 @@ const Donate = () => {
         if (!CHARITY_CLAIMS) throw new Error("USDC donations are opening soon.");
         const usdc = getTokenContract(asset.address);
         const spender = CHARITY_CLAIMS;
-        const allowed = await allowance({ contract: usdc, owner: account.address, spender });
-        if (allowed < raw) {
-          setStep("approving");
-          await sendAndConfirmTransaction({ account, transaction: approve({ contract: usdc, spender, amountWei: raw }) });
-        }
-        setStep("sending");
-        const tx = prepareContractCall({
+        const to = charity.wallet_address as `0x${string}`;
+        let tx: Parameters<typeof sendAndConfirmTransaction>[0]["transaction"] = prepareContractCall({
           contract: claimsContract(),
           method: "function donate(address charity, uint256 amount, bytes32 ref) returns (uint256 id)",
-          params: [charity.wallet_address as `0x${string}`, raw, randomRef()],
+          params: [to, raw, randomRef()],
         });
+        if ((await allowance({ contract: usdc, owner: account.address, spender })) < raw) {
+          // One signature: a USDC permit, sent with the gift in a single transaction (donateWithPermit). A wallet
+          // that can't sign a plain permit (some smart wallets) falls back to an approval and then the gift.
+          setStep("signing");
+          let permit: Awaited<ReturnType<typeof signUsdcPermit>> | null = null;
+          try {
+            permit = await signUsdcPermit(account, spender, raw);
+          } catch (e) {
+            if (/reject|denied|cancel/i.test(e instanceof Error ? e.message : String(e))) throw e;
+          }
+          if (permit) {
+            tx = prepareContractCall({
+              contract: claimsContract(),
+              method: "function donateWithPermit(address charity, uint256 amount, bytes32 ref, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256)",
+              params: [to, raw, randomRef(), permit.deadline, permit.v, permit.r, permit.s],
+            });
+          } else {
+            setStep("approving");
+            await sendAndConfirmTransaction({ account, transaction: approve({ contract: usdc, spender, amountWei: raw }) });
+          }
+        }
+        setStep("sending");
         hash = (await sendAndConfirmTransaction({ account, transaction: tx })).transactionHash;
       } else {
         // C4C goes straight to the charity, with no platform fee.
@@ -159,6 +191,7 @@ const Donate = () => {
         hash = (await sendAndConfirmTransaction({ account, transaction: tx })).transactionHash;
       }
       setTxHash(hash);
+      refreshUsdc();
       if (user) {
         // The server confirms the transfer on-chain before it counts.
         await api.recordDonation({
@@ -333,12 +366,17 @@ const Donate = () => {
   }
 
   // ------------------------------------------------------------------ donate (design B: three columns under the banner)
+  const short = isUsdc && !!account && usdcBal !== null && usdcBal < raw;
   const cta = !thirdwebConfigured
     ? "Donations are paused"
     : !account
       ? "Connect a wallet to give"
       : !onArbitrum
         ? "Switch to Arbitrum"
+        : step === "signing"
+          ? activeWallet?.id === "inApp" ? "Confirm with Face ID…" : "Sign the gift in your wallet…"
+        : short && !busy
+          ? "Add USDC to give"
         : step === "approving"
           ? "Approve USDC in your wallet…"
           : step === "sending"
@@ -426,10 +464,40 @@ const Donate = () => {
                 {isUsdc && <div className={row}><span className="text-[15px] text-[#3A352F]">Network fee to claim</span><span className="font-editorial text-[22px]">Paid by us</span></div>}
               </div>
               <div className="mt-8">
+                {short && onArbitrum && !busy && (
+                  <div className="mb-6 border border-ed-line bg-white/60 p-5">
+                    <p className="m-0 font-editorial text-[22px] leading-[1.2]">You have {fmt(asset, usdcBal ?? 0n)} in USDC.</p>
+                    <p className="m-0 mt-2 text-[14px] leading-[1.6] text-[#3A352F]">
+                      Add {fmt(asset, raw - (usdcBal ?? 0n))} by card or Apple Pay. It goes straight to your own wallet as USDC on Arbitrum; then you give it here.
+                    </p>
+                    {!buying ? (
+                      <button type="button" onClick={() => setBuying(true)} className="mt-4 text-[16px] font-medium text-ed-brand underline decoration-1 underline-offset-[5px]">
+                        Pay by card or Apple Pay →
+                      </button>
+                    ) : (
+                      <div className="mt-4">
+                        <BuyWidget
+                          client={thirdwebClient}
+                          chain={arbitrumChain}
+                          tokenAddress={USDC_ADDRESS as `0x${string}`}
+                          amount={(Math.ceil(Number(toTokens(raw - (usdcBal ?? 0n), 6)) * 100) / 100).toFixed(2)}
+                          receiverAddress={account!.address as `0x${string}`}
+                          theme="light"
+                          title="Add USDC"
+                          description="Delivered to your wallet on Arbitrum."
+                          onSuccess={() => { setBuying(false); refreshUsdc(); }}
+                        />
+                        <p className="m-0 mt-3 text-[12px] leading-[1.6] text-ed-muted">
+                          The card payment is handled by thirdweb's payment partners, who may ask to verify you. Their fee is shown before you pay. Crypto 4 A Cause never holds the money.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {!account && thirdwebConfigured ? (
-                  <div>{wallet}</div>
+                  <GiveWithFaceId fallback={wallet} />
                 ) : (
-                  <button type="button" onClick={onCta} disabled={busy || raw === 0n || !thirdwebConfigured}
+                  <button type="button" onClick={onCta} disabled={busy || raw === 0n || !thirdwebConfigured || (short && onArbitrum)}
                     className="flex w-full items-center justify-between gap-4 bg-ed-brand px-7 py-5 text-[17px] font-medium text-white hover:bg-[#24402F] disabled:cursor-not-allowed disabled:opacity-60">
                     <span className="inline-flex items-center gap-2">{busy && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}{cta}</span>
                     <span className="font-editorial text-[24px] italic" aria-hidden="true">→</span>
@@ -438,9 +506,9 @@ const Donate = () => {
               </div>
               <p className="m-0 mt-5 text-[13px] leading-[1.6] text-ed-muted">
                 {isUsdc
-                  ? "Your USDC waits under the charity’s wallet until it claims it, then 97.5% goes to the charity (98% if it has 1,000,000 C4C locked). Unclaimed after a year, it can come back to you. Your wallet asks you to approve the USDC first."
+                  ? "Your USDC waits under the charity’s wallet until it claims it, then 97.5% goes to the charity (98% if it has 1,000,000 C4C locked). Unclaimed after a year, it can come back to you. One signature approves the USDC and sends the gift."
                   : "Sent straight to the charity’s wallet, with no platform fee."}{" "}
-                Plus a small Arbitrum network fee. Blockchain payments are final.
+                {gasFree ? "We pay the network fee." : "Plus a small Arbitrum network fee."} Blockchain payments are final.
               </p>
               {account && <p className="m-0 mt-3 break-all font-mono text-[12px] text-ed-muted">From {account.address}</p>}
               <p className="m-0 mt-3 break-all font-mono text-[12px] text-ed-muted">To {charity.wallet_address}</p>

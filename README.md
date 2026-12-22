@@ -7,7 +7,7 @@ and the platform never holds the money.
 Live at **[crypto4ac.com](https://crypto4ac.com)** · Papers: [whitepaper](docs/papers/whitepaper.md),
 [how it works](docs/papers/how-it-works.md) · Article: [A gift should travel like a sealed letter](https://diamondz.one/journal/give-to-causes-you-can-check/)
 
-*Snapshot of the live code as of December 22, 2026. 174 contract tests (`forge test`) and 306 end-to-end API checks
+*Snapshot of the live code as of December 22, 2026 (Give with Face ID included). 174 contract tests (`forge test`) and 306 end-to-end API checks
 (`server/scripts/e2e.ts`). The contracts have not had an external audit.*
 
 ## How it works
@@ -55,6 +55,7 @@ Full record, including Base, BOB and Robinhood Chain: [docs/DEPLOYMENTS.md](docs
 | `contracts/` | Solidity (Foundry, OpenZeppelin 5): CharityClaims, C4CLock, governance, Founder Pass, endowment, Bitcoin donation router |
 | `ccip/` | Chainlink CCIP 2.0 setup for C4C across Arbitrum, Base, Robinhood Chain and BOB |
 | `src/` | The site: React, Vite, Tailwind, thirdweb in-app wallets (email, Google or a passkey) |
+| `src/components/donate/GiveWithFaceId.tsx`, `src/lib/permit.ts` | Give with Face ID: a passkey wallet in one step; USDC gifts in one signature (EIP-2612 permit + `CharityClaims.donateWithPermit`); card or Apple Pay top-up to the donor's own wallet; "Own your key" with a passkey-only Coinbase Smart Wallet, checked on chain by Arbitrum's P-256 precompile |
 | `src/components/onyx/` | The homepage from our Onyx design: a sunflower drafted in 3D on a 2D canvas, roots routed (A*) around the text to the three ways to give, a garden the wind carries off; Photo, Paper or Ink |
 | `server/` | The API (Bun, Hono, MongoDB): applications and checks, gasless claims, Bitcoin vaults and conversion, alerts, the review desk |
 | `keepers/` | Background jobs |

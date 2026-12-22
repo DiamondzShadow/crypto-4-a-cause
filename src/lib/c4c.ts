@@ -19,8 +19,34 @@ export const arbitrumChain = arbitrum;
  * wallet), for a charity or donor who has none. Its key is held by thirdweb's service under the user's own login;
  * Crypto 4 A Cause never has access to it. Then the usual browser and mobile wallets.
  */
+/**
+ * Gas sponsorship for the site's own wallet on Arbitrum (EIP-7702: the wallet keeps its address and our thirdweb
+ * project pays its gas). Off unless the build sets VITE_SPONSOR_GAS_ARBITRUM=1, which needs sponsorship switched on
+ * for Arbitrum One in the thirdweb dashboard, limited to the USDC, C4C and CharityClaims contracts.
+ */
+export const SPONSOR_GAS_ARBITRUM = import.meta.env.VITE_SPONSOR_GAS_ARBITRUM === "1";
+
+/** The site's own wallet (email, Google or a passkey). One instance, so "Give with Face ID" and the wallet menu
+ *  connect the same wallet. */
+export const IN_APP_WALLET = inAppWallet({
+  auth: { options: ["email", "google", "passkey"] },
+  ...(SPONSOR_GAS_ARBITRUM ? { executionMode: { mode: "EIP7702" as const, sponsorGas: true } } : {}),
+});
+
+/**
+ * Coinbase Smart Wallet in passkey-only mode: a smart-contract wallet on Arbitrum whose owner is the person's own
+ * passkey, checked by the wallet's contract on chain. Nobody else holds a key, not thirdweb and not Crypto 4 A Cause.
+ * Offered as "own your key" under Give with Face ID; the Coinbase entry in SITE_WALLETS stays as it was, so people
+ * using the Coinbase Wallet app keep their usual wallet.
+ */
+export const COINBASE_SMART_WALLET = createWallet("com.coinbase.wallet", {
+  walletConfig: { options: "smartWalletOnly" },
+  appMetadata: { name: "Crypto 4 A Cause", url: "https://crypto4ac.com" },
+  chains: [arbitrum],
+});
+
 export const SITE_WALLETS = [
-  inAppWallet({ auth: { options: ["email", "google", "passkey"] } }),
+  IN_APP_WALLET,
   createWallet("io.metamask"),
   createWallet("com.coinbase.wallet"),
   createWallet("me.rainbow"),
